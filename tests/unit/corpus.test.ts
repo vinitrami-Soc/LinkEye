@@ -26,6 +26,14 @@ describe('real UK websites (years old) look safe', () => {
   });
 });
 
+// The owner's own sites, checked live on 2026-12-01: the registry says vinitrami.co.in is 42 days old.
+describe('honest websites a few months old look safe', () => {
+  it.each(['vinitrami.co.in', 'www.vinitrami.co.in', 'linkeye.vinitrami.co.in', 'phishhawk.vinitrami.co.in', 'aperture.vinitrami.co.in'])('%s', (host) => {
+    const r = oneStop(host, 42);
+    expect(r.level, r.reasons.map((x) => x.text).join(' | ')).toBe('safe');
+  });
+});
+
 describe('common scam patterns are likely scams', () => {
   it.each([
     ['royalmail.com.secure-login.example', 5000, 'decoy: brand address in front of another site'],

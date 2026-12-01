@@ -182,3 +182,22 @@ flag, so it showed "2 red flags". LinkEye's real verdict code gives that route 1
 address) and two warnings. `scripts/render-og.mjs` now builds its example with the real `buildResult`, so
 the pictures can't drift from what the site says. `npm run og` re-rendered only `result.png`; the other
 three pictures came out byte for byte the same.
+
+## 2026-12-01: Two false alarms found on the live site, fixed
+
+The owner checked their own sites (vinitrami.co.in, linkeye, phishhawk, aperture): every one came back
+"Be careful" with one reason, "The website is only 1 month old." The registry (RDAP) says vinitrami.co.in
+was registered 42 days ago, so the fact was right but the verdict was not: a few months old is normal for an
+honest new site. A live run of big UK sites found a second one: `http://tesco.com` answered our check with a
+403 on plain http and was called "not encrypted", although no page was served.
+
+- A domain 30 to 180 days old is now context: it joins the reasons only next to another sign, and on its own
+  the age is shown in the counters. Under 30 days is still a strong sign.
+- "The last page isn't encrypted" now needs a page that was actually served (status under 400).
+- New tests: the owner's five sites at 42 days old look safe; the Tesco 403 case looks safe; guard tests
+  keep the age warning next to a shortener and the http warning for a real http page. Both bugs' tests
+  failed before the fix.
+
+Checked at the same time and found correct: big UK sites reached over `http://` (Nationwide, YouTube,
+GOV.UK, HSBC, Amazon) take 3 same-site hops and look safe. `intelpulse.vinitrami.co.in` did not answer from
+Vercel (unreachable), which is reported as it is.

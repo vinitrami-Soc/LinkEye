@@ -116,7 +116,33 @@ describe('verdict', () => {
     const r = buildResult(new URL('https://a.example/'), route([hop('https://a.example/', 200)]), 10);
     expect(r.level).toBe('careful');
     expect(r.reasons[0]?.text).toBe('The website was registered 10 days ago. Scam websites are usually brand new.');
-    expect(buildResult(new URL('https://a.example/'), route([hop('https://a.example/', 200)]), 90).level).toBe('careful');
+  });
+
+  // Found on the live site: the owner's own sites (a 42-day-old domain) all came back "Be careful" for age alone.
+  it('a website a few months old, with nothing else wrong, gets no warning: its age is a fact, shown in the counters', () => {
+    const r = buildResult(new URL('https://linkeye.vinitrami.co.in/'), route([hop('https://linkeye.vinitrami.co.in/', 200)]), 42);
+    expect(r.level).toBe('safe');
+    expect(r.reasons).toEqual([]);
+    expect(r.ageDays).toBe(42);
+  });
+
+  it('a few months old still counts as a warning when something else is wrong', () => {
+    const r = buildResult(new URL('https://bit.ly/x'), route([hop('https://bit.ly/x', 301), hop('https://shop.example/', 200)]), 90);
+    expect(r.level).toBe('careful');
+    expect(r.reasons.map((x) => x.text)).toEqual(['The website is only 3 months old.', 'A link shortener hid where the link was going.']);
+  });
+
+  // Found on the live site: http://tesco.com answered 403 to the check and was called "not encrypted".
+  it('a website that refuses the check is not called unencrypted: no page was shown', () => {
+    const r = buildResult(new URL('http://tesco.com/'), route([hop('http://tesco.com/', 403)]), 11669);
+    expect(r.level).toBe('safe');
+    expect(r.reasons).toEqual([]);
+  });
+
+  it('a page that really is served over plain http is still called unencrypted', () => {
+    const r = buildResult(new URL('http://shop.example/'), route([hop('http://shop.example/', 200)]), 5000);
+    expect(r.level).toBe('careful');
+    expect(r.reasons.map((x) => x.text)).toEqual(['The last page isn’t encrypted.']);
   });
 
   it('two strong warning signs together make a likely scam', () => {

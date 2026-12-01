@@ -93,13 +93,17 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   const tld = riskyTld(finalHost);
   if (tld) strong.push(`The ending ${tld} is cheap and common in scam texts.`);
 
-  if (ageDays !== null && ageDays >= 30 && ageDays < 180) warn.push(`The website is only ${plural(Math.max(1, Math.round(ageDays / 30)), 'month')} old.`);
+  // A few months old is normal for an honest new site, so on its own it is a fact (the counters show it), not a
+  // warning. It joins the reasons only when something else is wrong. Under 30 days stays a strong sign above.
+  const young = ageDays !== null && ageDays >= 30 && ageDays < 180 ? `The website is only ${plural(Math.max(1, Math.round(ageDays / 30)), 'month')} old.` : null;
   if (scriptWarning(finalHost) && brand?.kind !== 'lookalike') warn.push('The address uses letters from another alphabet that can look like English ones.');
   if (hops.some((h) => h.kind === 'shortener')) warn.push('A link shortener hid where the link was going.');
   if (route.hops.length > 3) warn.push(`The link bounced through ${route.hops.length} addresses before landing.`);
-  if (reached && last.url.protocol === 'http:') warn.push('The last page isn’t encrypted.');
+  // Only a page that was actually served counts: a 403 or 500 to our check is a refusal, not an unencrypted page.
+  if (reached && last.url.protocol === 'http:' && last.status !== null && last.status < 400) warn.push('The last page isn’t encrypted.');
   const incomplete = route.stopped !== null && route.stopped !== 'blocked' && route.stopped !== 'scheme';
   if (incomplete) warn.push(`We couldn’t follow this link to the end: ${STOP_REASONS[route.stopped!]}.`);
+  if (young && (danger.length || strong.length || warn.length)) warn.unshift(young);
 
   const escalated = strong.length >= 2;
   const level: Level = danger.length || escalated ? 'scam' : strong.length || warn.length ? 'careful' : 'safe';

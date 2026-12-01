@@ -108,11 +108,11 @@ you were sent counts even when the route ends somewhere harmless.
 | Registered less than 30 days ago | strong | "The website was registered 2 days ago. Scam websites are usually brand new." |
 | On a free hosting platform (Public Suffix List private section: `pages.dev`, `github.io`, …) | strong | "This website is on pages.dev, where anyone can make a site for free, so its age can’t be checked." |
 | An ending common in scam texts (`.top`, `.xyz`, `.zip`, `.mov`, `.click`, `.icu`, `.cfd`, `.sbs`, `.buzz`, `.rest`) | strong | "The ending .xyz is cheap and common in scam texts." |
-| Registered 30 to 180 days ago | warning | "The website is only 3 months old." |
+| Registered 30 to 180 days ago | context: a warning only next to another sign; alone it is a fact in the counters | "The website is only 3 months old." |
 | Other alphabets in the address (not spelling a brand) | warning | "The address uses letters from another alphabet that can look like English ones." |
 | A link shortener in the route | warning | "A link shortener hid where the link was going." |
 | More than 3 hops | warning | "The link bounced through 5 addresses before landing." |
-| Ends on plain `http:` | warning | "The last page isn’t encrypted." |
+| Ends on a page served over plain `http:` (a 4xx or 5xx refusal is not a page) | warning | "The last page isn’t encrypted." |
 | Could not finish (timeout, TLS error, no answer, unusual port, 10 hops) | warning, `partial: true` | "We couldn’t follow this link to the end: the website didn’t answer in time." |
 
 Brands for these checks (plain text only): Royal Mail, Evri, DPD, DHL, Parcelforce, Yodel, HMRC, DVLA,
