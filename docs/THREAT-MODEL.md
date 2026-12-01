@@ -68,13 +68,15 @@ Rules:
 - The URLhaus lookup sends abuse.ch only the host name of each stop, never the link, and never a stop that
   points into a private network or isn't a web address. The exact link is matched on our server. The key
   lives only in Vercel's `URLHAUS_AUTH_KEY`; it is never logged or returned. The privacy page says so.
+- The message-signs check reads the pasted text in memory on our server and keeps nothing; it calls no
+  other service.
 - QR images are decoded in the browser and never uploaded.
 - The `x-forwarded-for` address is used only as an in-memory counter key and expires with the instance.
 
 ### T5. Markup injection and XSS
 
 - Remote data (hostnames, locations, status lines) and visitor input are inserted as text nodes only. No
-  `innerHTML`, no `insertAdjacentHTML`.
+  `innerHTML`, no `insertAdjacentHTML`. That includes the words a message sign quotes back from the text.
 - The destination is never a link by default. "Open anyway" only for a full "Looks safe" result, `http`
   or `https` only, `rel="noopener noreferrer"`, with a warning.
 - CSP: `default-src 'none'`; scripts, styles, fonts, images and `connect` from `'self'` only;

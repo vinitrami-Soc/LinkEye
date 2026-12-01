@@ -19,10 +19,10 @@ const BRANDS: Brand[] = [
   { name: 'DHL', keys: ['dhl'], real: ['dhl.com', 'dhl.co.uk', 'dhl.de', 'dhlparcel.co.uk'] },
   { name: 'Parcelforce', keys: ['parcelforce'], real: ['parcelforce.com', 'royalmail.com'] },
   { name: 'Yodel', keys: ['yodel'], real: ['yodel.co.uk'] },
+  { name: 'GOV.UK', keys: ['govuk', 'gov-uk'], real: ['gov.uk'] },
   { name: 'HMRC', keys: ['hmrc'], real: ['gov.uk'] },
   { name: 'DVLA', keys: ['dvla'], real: ['gov.uk'] },
   { name: 'NHS', keys: ['nhs'], real: ['nhs.uk', 'nhs.net'] },
-  { name: 'GOV.UK', keys: ['govuk', 'gov-uk'], real: ['gov.uk'] },
   { name: 'TV Licensing', keys: ['tvlicensing', 'tv-licensing', 'tvlicence'], real: ['tvlicensing.co.uk'] },
   { name: 'Barclays', keys: ['barclays'], real: ['barclays.co.uk', 'barclays.com', 'barclays.net', 'barclaycard.co.uk'] },
   { name: 'HSBC', keys: ['hsbc'], real: ['hsbc.co.uk', 'hsbc.com', 'hsbcnet.com', 'hsbc.uk'] },
@@ -47,7 +47,21 @@ const BRANDS: Brand[] = [
     real: ['microsoft.com', 'microsoftonline.com', 'live.com', 'outlook.com', 'office.com', 'office365.com', 'microsoft365.com', 'sharepoint.com', 'onmicrosoft.com', 'msn.com', 'bing.com', 'azure.com', 'xbox.com', 'skype.com'],
   },
   { name: 'Netflix', keys: ['netflix'], real: ['netflix.com', 'netflix.net'] },
+  // Added 2026-12-01 (docs/DECISIONS.md D-012): road charges, the Post Office, Tesco and the big mobile and
+  // broadband networks, all named in UK scam-text warnings. Names that are everyday words (Three, Sky) or
+  // places (Dartford alone) are left out: they would flag honest sites.
+  { name: 'TfL', keys: ['tfl', 'ulez'], real: ['tfl.gov.uk'] },
+  { name: 'Dartford Crossing', keys: ['dartcharge', 'dart-charge', 'dartfordcrossing', 'dartford-crossing'], real: ['gov.uk'] },
+  { name: 'Post Office', keys: ['postoffice', 'post-office'], real: ['postoffice.co.uk'] },
+  { name: 'Tesco', keys: ['tesco', 'clubcard'], real: ['tesco.com', 'tescobank.com'] },
+  { name: 'Vodafone', keys: ['vodafone'], real: ['vodafone.co.uk', 'vodafone.com'] },
+  { name: 'EE', keys: ['ee'], real: ['ee.co.uk'] },
+  { name: 'O2', keys: ['o2'], real: ['o2.co.uk', 'virginmediao2.co.uk'] },
+  { name: 'BT', keys: ['bt'], real: ['bt.com'] },
 ];
+
+/** How many brands the name and look-alike checks watch, for the "What we checked" list. */
+export const BRAND_COUNT = BRANDS.length;
 
 const SHORTENERS = new Set([
   'bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'ow.ly', 'is.gd', 'v.gd', 'cutt.ly', 'rb.gy', 'shorturl.at', 'tiny.cc',
@@ -152,9 +166,11 @@ export function brandCheck(host: string): BrandHit | null {
   const before = h.slice(0, h.length - domain.length);
   const others = BRANDS.filter((b) => !isReal(b, domain, suffix));
 
-  for (const brand of others) {
-    if (brand.real.some((r) => r.includes('.') && (before.startsWith(`${r}.`) || before.includes(`.${r}.`)))) return { brand: brand.name, kind: 'decoy' };
-  }
+  // The longest copied address names the brand: tfl.gov.uk is TfL's, though gov.uk is HMRC's too.
+  const copied = others
+    .flatMap((brand) => brand.real.filter((r) => r.includes('.') && (before.startsWith(`${r}.`) || before.includes(`.${r}.`))).map((r) => ({ brand, r })))
+    .sort((a, b) => b.r.length - a.r.length)[0];
+  if (copied) return { brand: copied.brand.name, kind: 'decoy' };
   const sk = skeleton(label);
   for (const brand of others) {
     for (const key of brand.keys.filter((k) => k.length >= 5)) {

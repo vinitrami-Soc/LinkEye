@@ -6,7 +6,7 @@ import { initGiant, initHeader, initHeadline, initMagnet, initMarquee, reduce, s
 import { initLoupe } from './loupe';
 import type { InspectResponse } from './model';
 import { readQr } from './qr';
-import { LABEL, type NoticeKind, playRoute, render, renderOthers, routeIdle, showNotice, spin } from './result';
+import { checkedLine, LABEL, type NoticeKind, playRoute, render, renderOthers, renderSigns, routeIdle, showNotice, spin } from './result';
 
 function must<T extends Element>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -159,8 +159,9 @@ async function show(index: number): Promise<void> {
   section.classList.remove('is-in');
   render(result);
   renderOthers(current.results, index, current.more, (i) => void show(i));
+  renderSigns(current.signs);
   title.textContent = 'Your result';
-  note.textContent = 'Checked just now. Nothing you pasted was stored.';
+  note.textContent = `${checkedLine(current.checkedAt)} Nothing you pasted was stored.`;
   const parts = splitAddress(result.finalUrl, result.domain);
   loupe?.show(parts);
   cap.replaceChildren('Your link’s address, too small to read. Under the magnifier the real website shows up: ', capDomain, '.');

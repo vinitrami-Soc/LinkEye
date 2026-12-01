@@ -328,3 +328,35 @@ Web Risk, which needs a billing account.
   the owner. Without it the lookup sends nothing. No new dependency: Node's `fetch`.
 - Terms: free for non-commercial use; commercial use may need a Spamhaus subscription
   ([terms](https://abuse.ch/terms-of-use/), checked 2026-11-30). LinkEye is free and non-commercial.
+
+## D-012: Better explanations: "What we checked", message signs, more UK brands
+
+Decided 2026-12-01: the owner picked these three from a list of options (the others, Google Web Risk and
+following `<meta refresh>`, were not chosen).
+
+- **What we checked.** Each result now lists every check with what it found, its source and a state
+  (`ok`, `info`, `warn`, `danger`, `unknown`). "No red flags found" comes with its evidence, and a check that
+  couldn't run says "Not checked" instead of passing quietly. The RDAP lookup now returns the registration
+  day as well as the age, so the list can say "20 October 2026, 42 days ago"; URLhaus now says when it
+  couldn't be asked (`null`) instead of looking like "not listed". The response carries `checkedAt`, shown
+  as "Checked live at 13:08 on 1 December 2026" in the visitor's own time. Dates are written by the server
+  in one fixed English form.
+- **Signs in the message.** Five pressure tricks (rushing, a small fee, a threat, asking for details,
+  unexpected money) are read from the pasted words with the links taken out. They never change a link's
+  verdict, since honest texts can use the same words. Rules are plain regular expressions; the worst
+  2,000-character inputs run in under 50 ms (checked with a test on 2026-12-01).
+- **More brands (34).** Sources, read 2026-12-01: Which? warnings on TfL and ULEZ texts and on cloned Post
+  Office sites; National Trading Standards on copycat Dartford Crossing sites; a 2026 Tesco Clubcard points
+  text campaign; a Bridewell FOI study (2023 to June 2025) ranking parcel, banking, mobile network and
+  telecoms brands as the most impersonated. Real addresses were checked against each brand's own pages
+  (vodafone.co.uk, ee.co.uk, bt.com, tescobank.com, postoffice.co.uk, o2.co.uk, virginmediao2.co.uk,
+  tfl.gov.uk; the Dartford Crossing is paid only on GOV.UK). Three and Sky are left out (everyday words),
+  and so is "Dartford" alone (a town), because they would flag honest sites; UPS is left out because
+  "ups" is a common word part ("start-ups").
+- **Bug found on the way.** A brand-address decoy named the first brand with a matching address, so
+  `tfl.gov.uk.pay-fine.example` read as HMRC. It now names the brand whose address it copies most exactly,
+  and GOV.UK comes before HMRC for a plain `gov.uk` copy.
+- **Design.** The two new result blocks reuse the Kinetic Type pieces (3 px black borders, the tint card of
+  the reasons, the heading of "Other links"), take every colour from tokens, and write each state out in
+  words so it never rests on colour alone. Checked at 390 and 1280 px; AccessLint on the rendered result
+  (localhost) found nothing in the new blocks.

@@ -31,11 +31,12 @@ Request: `Content-Type: application/json`, body at most 4 KB:
 Success, `200`:
 
 ```json
-{ "results": [LinkResult, ...], "more": 0 }
+{ "results": [LinkResult, ...], "more": 0, "checkedAt": "2026-12-01T13:08:00.000Z", "signs": ["…"] }
 ```
 
 `results` holds up to 3 links in the order found, the worst verdict first. `more` counts the links found
-beyond those 3.
+beyond those 3. `checkedAt` is when the server ran the check; the page shows it in the visitor's own time
+("Checked live at 13:08 on 1 December 2026"). `signs` lists signs in the message itself (below).
 
 Errors (JSON body `{ "error": code }`, never echoing the input):
 
@@ -66,6 +67,8 @@ The shapes are the ones in `src/model.ts`, shared by the server and the page:
 | `finalUrl` | Where it ends, as text. Credentials removed |
 | `domain` | Registrable domain of the last stop, or null when it is an IP address |
 | `ageDays` | Days since the last stop's domain was registered, or null when unknown |
+| `registered` | The day the registry says that domain was registered (`YYYY-MM-DD`), or null when unknown |
+| `checks` | "What we checked": each `{ label, result, source, state }`, `state` one of `ok`, `info` (a fact, not a judgement), `warn`, `danger`, `unknown` (the check couldn't run) |
 | `stopped` | Why following stopped early, if it did: `timeout`, `blocked`, `unreachable`, `too-many-hops`, `tls`, `scheme` |
 | `partial` | True when some checks could not run |
 
@@ -117,9 +120,12 @@ you were sent counts even when the route ends somewhere harmless.
 | Ends on a page served over plain `http:` (a 4xx or 5xx refusal is not a page) | warning | "The last page isn’t encrypted." |
 | Could not finish (timeout, TLS error, no answer, unusual port, 10 hops) | warning, `partial: true` | "We couldn’t follow this link to the end: the website didn’t answer in time." |
 
-Brands for these checks (plain text only): Royal Mail, Evri, DPD, DHL, Parcelforce, Yodel, HMRC, DVLA,
-NHS, GOV.UK, TV Licensing, Barclays, HSBC, Lloyds, NatWest, Santander, Halifax, Nationwide, Monzo,
-Starling, Revolut, PayPal, Amazon, Apple, Microsoft, Netflix. Each maps to the registrable domains it
+Brands for these checks (plain text only, 34): Royal Mail, Evri, DPD, DHL, Parcelforce, Yodel, GOV.UK, HMRC,
+DVLA, NHS, TV Licensing, Barclays, HSBC, Lloyds, NatWest, Santander, Halifax, Nationwide, Monzo, Starling,
+Revolut, PayPal, Amazon, Apple, Microsoft, Netflix, TfL (and ULEZ), Dartford Crossing, Post Office, Tesco
+(and Clubcard), Vodafone, EE, O2, BT (D-012). Names that are everyday words or places (Three, Sky, Dartford
+alone) are left out because they would flag honest sites. A brand-address decoy names the brand whose real
+address it copies most exactly (`tfl.gov.uk.…` is TfL, not HMRC). Each maps to the registrable domains it
 really uses (for example Microsoft's `microsoftonline.com` sign-in), so its own sites never trigger a
 warning. `tests/unit/corpus.test.ts` holds real UK websites that must look safe and scam patterns that
 must be likely scams; any wrong verdict found later becomes a new case there.
@@ -131,6 +137,32 @@ say so.
 
 URLhaus is asked about each stop's host name, never the link, and only when `URLHAUS_AUTH_KEY` is set. If it
 fails or is slow, the rest of the check stands and no URLhaus reason is given.
+
+### What we checked
+
+Every result lists the checks that ran, in this order, each with what it found and where the fact came
+from, so "No red flags found" comes with its evidence. A check that couldn't run says so ("Not checked")
+instead of passing quietly.
+
+| Row | Source | States |
+|---|---|---|
+| Real website | Public Suffix List | `info` (with the hosting platform when there is one) |
+| Registered | The registry's record (RDAP) | under 30 days `warn`; 30 to 180 days `info`; older `ok`; free hosting `warn`; unknown `unknown` |
+| Malware list | URLhaus, asked during this check | listed `danger`; not listed `ok`; couldn't ask (no key, failure, slow) `unknown` |
+| Brand names | LinkEye's brand list | decoy or look-alike `danger`; name or one-letter typo `warn`; else `ok` |
+| Address | How the address is written | `@` trick or bare number `danger`; other alphabets or a scam-text ending `warn` |
+| Route | Followed by LinkEye | private network or non-web `danger`; shortener, more than 3 stops or stopped early `warn` |
+| Encryption | The website's own answer | https `ok`; a served plain-http page `warn`; a refusal or no last page `unknown` |
+
+### Signs in the message
+
+When the pasted text is a whole message, its words (with the links taken out) are read for five pressure
+tricks found in UK scam texts: it rushes you ("within 24 hours", "final notice"), asks for a small payment
+(under 100 in a currency, next to a word like fee, toll or unpaid), threatens ("suspended", "returned to
+sender"), asks you to confirm or update details, or offers money you didn't expect ("tax rebate", "claim
+your reward"). Each found kind is one plain sentence quoting the words. They are shown under "In the
+message" and never change a link's verdict: an honest company's text can use the same words. The text is
+read in memory and dropped, like the rest.
 
 ## Limits and abuse
 

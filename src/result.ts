@@ -3,12 +3,14 @@
 import { splitAddress } from './address';
 import { h } from './dom';
 import { reduce, setReel, spinReels, tilt } from './kinetic';
-import type { Hop, Level, LinkResult } from './model';
+import type { CheckState, Hop, Level, LinkResult } from './model';
 
 const $ = <T extends Element>(s: string) => document.querySelector<T>(s) as T;
 
 export const LABEL: Record<Level, string> = { scam: 'Likely scam', careful: 'Be careful', safe: 'Looks safe' };
 const SPOKEN: Record<Level, string> = { scam: 'Serious: Likely scam', careful: 'Warning: Be careful', safe: 'Looks safe' };
+// Every state is written out, so it never rests on colour alone.
+const STATE: Record<CheckState, string> = { ok: 'No problem found', info: 'Fact', warn: 'Warning', danger: 'Red flag', unknown: 'Not checked' };
 const KIND: Record<Hop['kind'], string> = { start: 'Start', shortener: 'Link shortener', tracking: 'Tracking redirect', redirect: 'Redirect', final: 'Final page' };
 
 const plural = (n: number, word: string) => `${word}${n === 1 ? '' : 's'}`;
@@ -139,6 +141,30 @@ export function render(result: LinkResult): void {
       ? result.reasons.map((r) => h('p', { class: r.severity === 'danger' ? 'danger' : undefined }, r.text))
       : [h('p', {}, 'No red flags found. That isn’t a promise, so stay careful with anything that asks for money, passwords or card details.')]),
   );
+
+  // What we checked: each check, what it found, and where the fact came from
+  const checks = result.checks ?? [];
+  $<HTMLElement>('#checked').hidden = checks.length === 0;
+  $('#checked-list').replaceChildren(
+    ...checks.map((c) =>
+      h('li', { class: `ck ck--${c.state}` }, h('p', { class: 'ck-k' }, c.label), h('p', { class: 'ck-v' }, c.result), h('p', { class: 'ck-s' }, h('b', {}, STATE[c.state]), ` · ${c.source}`)),
+    ),
+  );
+}
+
+/** Signs in the message itself (the whole text, whichever link is shown). */
+export function renderSigns(signs: string[] = []): void {
+  $<HTMLElement>('#signs').hidden = signs.length === 0;
+  $('#signs-list').replaceChildren(...signs.map((s) => h('li', {}, s)));
+}
+
+/** "Checked live at 18:16 on 1 December 2026", in the visitor's own time zone. */
+export function checkedLine(iso: string | undefined): string {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return 'Checked just now.';
+  const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(at);
+  const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(at);
+  return `Checked live at ${time} on ${date}.`;
 }
 
 /** Replays the route: each stop flies in from the distance, then the label part falls away. */

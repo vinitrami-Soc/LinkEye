@@ -88,6 +88,16 @@ describe('verdict', () => {
     expect(r.reasons).toHaveLength(1);
   });
 
+  // Found in review: a link that ends on tel: or another non-web address said "It got as far as ." with no name.
+  it('a link that tries to leave the web names the last website it reached', () => {
+    const r = buildResult(new URL('https://a.example/x'), route([hop('https://a.example/x', 302), hop('tel:+447700900123', null)], 'scheme'), 4000, { listed: new Set() });
+    expect(r.level).toBe('scam');
+    expect(r.summary).toBe('This link has strong signs of a scam. It got as far as a.example.');
+    expect(r.domain).toBe('a.example');
+    expect(r.checks?.[0]?.result).toBe('a.example');
+    expect(r.finalUrl).toBe('tel:+447700900123');
+  });
+
   it('a link into a private network is a likely scam', () => {
     const r = buildResult(new URL('http://10.0.0.1/'), route([hop('http://10.0.0.1/', null)], 'blocked'), null);
     expect(r.level).toBe('scam');
@@ -150,7 +160,7 @@ describe('verdict', () => {
       new URL('https://bit.ly/apk'),
       route([hop('https://bit.ly/apk', 301), hop('http://drop.example/app.apk', 200)]),
       4000,
-      new Set(['http://drop.example/app.apk']),
+      { listed: new Set(['http://drop.example/app.apk']) },
     );
     expect(r.level).toBe('scam');
     expect(r.summary).toBe('This link is on a public list of links that spread malware. It ends up on drop.example.');
@@ -182,5 +192,64 @@ describe('verdict', () => {
     expect(r.ageDays).toBeNull();
     expect(r.reasons.map((x) => x.text)).toContain('This website is on pages.dev, where anyone can make a site for free, so its age can’t be checked.');
     expect(r.level).toBe('scam');
+  });
+});
+
+// The "What we checked" list: every check that ran, what it found and where the fact came from.
+describe('what we checked', () => {
+  const state = (r: ReturnType<typeof buildResult>, label: string) => r.checks?.find((c) => c.label === label);
+
+  it('an honest site lists every check, each with its source', () => {
+    const r = buildResult(new URL('https://linkeye.vinitrami.co.in/'), route([hop('https://linkeye.vinitrami.co.in/', 200)]), 42, {
+      registered: '2026-10-20',
+      listed: new Set(),
+    });
+    expect(r.registered).toBe('2026-10-20');
+    expect(r.checks).toEqual([
+      { label: 'Real website', result: 'vinitrami.co.in', source: 'Public Suffix List', state: 'info' },
+      { label: 'Registered', result: '20 October 2026, 42 days ago', source: 'The registry’s record (RDAP)', state: 'info' },
+      { label: 'Malware list', result: 'Not on the list', source: 'URLhaus (abuse.ch), asked during this check', state: 'ok' },
+      { label: 'Brand names', result: 'No borrowed name or look-alike of the 34 brands we watch', source: 'LinkEye’s brand list', state: 'ok' },
+      { label: 'Address', result: 'No hidden @, bare number, mixed alphabets or scam-text ending', source: 'How the address is written', state: 'ok' },
+      { label: 'Route', result: '1 stop, no link shortener', source: 'Followed by LinkEye, one stop at a time', state: 'ok' },
+      { label: 'Encryption', result: 'The last page uses https', source: 'The website’s own answer', state: 'ok' },
+    ]);
+  });
+
+  it('the Royal Mail sample marks each problem where it was found', () => {
+    const r = buildResult(
+      new URL('https://bit.ly/rm48213'),
+      route([hop('https://bit.ly/rm48213', 301), hop('https://go.parcel-track.example/x', 302), hop('https://royalmail.com.secure-login.example/pay', 200)]),
+      2,
+      { registered: '2026-11-29', listed: new Set() },
+    );
+    expect(state(r, 'Brand names')).toMatchObject({ result: 'Pretends to be Royal Mail', state: 'danger' });
+    expect(state(r, 'Registered')).toMatchObject({ result: '29 November 2026, 2 days ago', state: 'warn' });
+    expect(state(r, 'Route')).toMatchObject({ result: '3 stops, through a link shortener', state: 'warn' });
+  });
+
+  it('says plainly when a check could not run', () => {
+    const r = buildResult(new URL('https://slow.example/'), route([hop('https://slow.example/', null)], 'timeout'), null, { listed: null });
+    expect(state(r, 'Malware list')).toMatchObject({ result: 'Couldn’t check this time', state: 'unknown' });
+    expect(state(r, 'Registered')).toMatchObject({ result: 'Unknown: the registry didn’t say', state: 'unknown' });
+    expect(state(r, 'Encryption')).toMatchObject({ result: 'We didn’t reach the last page', state: 'unknown' });
+    expect(state(r, 'Route')).toMatchObject({ result: 'Stopped after 1 stop: the website didn’t answer in time', state: 'warn' });
+  });
+
+  it('a link URLhaus lists is a red flag on the malware row', () => {
+    const r = buildResult(new URL('http://drop.example/a.apk'), route([hop('http://drop.example/a.apk', 200)]), 4000, { listed: new Set(['http://drop.example/a.apk']) });
+    expect(state(r, 'Malware list')).toMatchObject({ result: 'On the list as active right now', state: 'danger' });
+  });
+
+  it('free hosting, an old domain, a refusal over http and address tricks each read as what they are', () => {
+    const pages = buildResult(new URL('https://evri-parcel.pages.dev/'), route([hop('https://evri-parcel.pages.dev/', 200)]), null);
+    expect(state(pages, 'Registered')).toMatchObject({ result: 'Can’t be checked: anyone can make a site on pages.dev for free', state: 'warn' });
+    expect(state(pages, 'Real website')).toMatchObject({ result: 'evri-parcel.pages.dev, on pages.dev' });
+    const old = buildResult(new URL('https://www.gov.uk/'), route([hop('https://www.gov.uk/', 200)]), 9000, { registered: '2002-02-28' });
+    expect(state(old, 'Registered')).toMatchObject({ result: '28 February 2002, 24 years ago', state: 'ok' });
+    const tesco = buildResult(new URL('http://tesco.com/'), route([hop('http://tesco.com/', 403)]), 11669);
+    expect(state(tesco, 'Encryption')).toMatchObject({ result: 'No page was shown: the website refused our check', state: 'unknown' });
+    const trick = buildResult(new URL('https://royalmail.com@pay-fee.top/'), route([hop('https://pay-fee.top/', 200)]), 3);
+    expect(state(trick, 'Address')).toMatchObject({ result: 'Hides the real website behind an @; ends in .top, common in scam texts', state: 'danger' });
   });
 });

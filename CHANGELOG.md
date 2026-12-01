@@ -3,6 +3,11 @@
 ## Unreleased
 
 - **Known malware links:** each stop is checked against URLhaus (abuse.ch). Only website names are sent.
+- **What we checked:** every result lists each check, what it found and where the fact came from,
+  including the day the website was registered and the time of the check.
+- **Signs in the message:** pressure tricks in a pasted text (a deadline, a small fee, a threat) are
+  pointed out, apart from the verdict.
+- **34 brands:** TfL and ULEZ, the Dartford Crossing, the Post Office, Tesco, Vodafone, EE, O2 and BT added.
 - **Fewer false alarms:** a website a few months old with nothing else wrong, and an http site that
   refuses the check, no longer get "Be careful".
 

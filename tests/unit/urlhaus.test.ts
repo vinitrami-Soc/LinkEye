@@ -50,9 +50,9 @@ describe('known malware links from URLhaus', () => {
     expect(f.calls.map((c) => String(c.init?.body)).sort()).toEqual(['host=a.example', 'host=b.example']);
   });
 
-  it('without a key it sends nothing and finds nothing', async () => {
+  it('without a key it sends nothing, and says it did not check', async () => {
     const f = fakeFetch({});
-    expect(await makeUrlhausLookup(undefined, f.fetchImpl)([new URL('https://a.example/')], signal)).toEqual(new Set());
+    expect(await makeUrlhausLookup(undefined, f.fetchImpl)([new URL('https://a.example/')], signal)).toBeNull();
     expect(f.calls).toHaveLength(0);
   });
 
@@ -60,7 +60,7 @@ describe('known malware links from URLhaus', () => {
     const hangs = ((_: unknown, init?: RequestInit) =>
       new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)))) as typeof fetch;
     const t = Date.now();
-    expect(await makeUrlhausLookup('k', hangs, 50)([new URL('https://a.example/')], signal)).toEqual(new Set());
+    expect(await makeUrlhausLookup('k', hangs, 50)([new URL('https://a.example/')], signal)).toBeNull();
     expect(Date.now() - t).toBeLessThan(1000);
   });
 
@@ -74,6 +74,12 @@ describe('known malware links from URLhaus', () => {
         throw new TypeError('network down');
       }) as typeof fetch,
     ];
-    for (const fetchImpl of cases) expect(await makeUrlhausLookup('k', fetchImpl)([u], signal)).toEqual(new Set());
+    for (const fetchImpl of cases) expect(await makeUrlhausLookup('k', fetchImpl)([u], signal)).toBeNull();
+  });
+
+  it('a listing found on one host still counts when another host could not be asked', async () => {
+    const f = fakeFetch({ 'drop.example': [{ url: 'http://drop.example/app.apk', url_status: 'online' }], 'down.example': new Response('busy', { status: 503 }) });
+    const hit = new URL('http://drop.example/app.apk');
+    expect(await makeUrlhausLookup('k', f.fetchImpl)([new URL('https://down.example/'), hit], signal)).toEqual(new Set([hit.href]));
   });
 });

@@ -15,29 +15,34 @@ function key(url: URL): string {
   return clean.href;
 }
 
-/** Returns the `href`s of the given links that URLhaus lists as spreading malware right now. */
+/**
+ * Returns the `href`s of the given links that URLhaus lists as spreading malware right now, or null when the
+ * list couldn't be checked (no key, or a host went unanswered and nothing was found on the others).
+ */
 // A slow URLhaus must not hold up every check, so it gets its own short limit inside the request's 8 s.
 export function makeUrlhausLookup(authKey: string | undefined, fetchImpl: typeof fetch = fetch, timeoutMs = 3000) {
-  async function online(host: string, apiKey: string, signal: AbortSignal): Promise<Set<string>> {
+  async function online(host: string, apiKey: string, signal: AbortSignal): Promise<Set<string> | null> {
     const found = new Set<string>();
     try {
       const res = await fetchImpl(API, { method: 'POST', body: new URLSearchParams({ host }), headers: { 'Auth-Key': apiKey }, signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]), redirect: 'error' });
-      if (!res.ok) return found;
+      if (!res.ok) return null;
       const text = await res.text();
-      if (text.length > MAX_BYTES) return found;
+      if (text.length > MAX_BYTES) return null;
       for (const e of (JSON.parse(text) as { urls?: Entry[] }).urls ?? []) {
         if (e.url_status === 'online' && typeof e.url === 'string' && URL.canParse(e.url)) found.add(key(new URL(e.url)));
       }
       return found;
     } catch {
-      return new Set();
+      return null;
     }
   }
 
-  return async function listed(urls: URL[], signal: AbortSignal): Promise<Set<string>> {
-    if (!authKey) return new Set();
+  return async function listed(urls: URL[], signal: AbortSignal): Promise<Set<string> | null> {
+    if (!authKey) return null;
     const hosts = [...new Set(urls.map((u) => u.hostname))];
     const lists = new Map(await Promise.all(hosts.map(async (h) => [h, await online(h, authKey, signal)] as const)));
-    return new Set(urls.filter((u) => lists.get(u.hostname)?.has(key(u))).map((u) => u.href));
+    const found = new Set(urls.filter((u) => lists.get(u.hostname)?.has(key(u))).map((u) => u.href));
+    // A listing found is a fact; "not on the list" holds only when every host answered.
+    return found.size || [...lists.values()].every(Boolean) ? found : null;
   };
 }

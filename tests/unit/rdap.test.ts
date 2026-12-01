@@ -18,14 +18,14 @@ function fakeFetch(answers: Record<string, unknown>) {
 const signal = new AbortController().signal;
 
 describe('domain age from RDAP', () => {
-  it('counts days since the registration event', async () => {
+  it('gives the registration date and the days since it', async () => {
     const f = fakeFetch({
       'https://data.iana.org/rdap/dns.json': bootstrap,
       'https://rdap.example-registry.test/v1/domain/secure-login.com': {
         events: [{ eventAction: 'last changed', eventDate: '2026-11-29T00:00:00Z' }, { eventAction: 'registration', eventDate: '2026-11-28T09:00:00Z' }],
       },
     });
-    expect(await makeAgeLookup(f.fetchImpl, now)('secure-login.com', signal)).toBe(2);
+    expect(await makeAgeLookup(f.fetchImpl, now)('secure-login.com', signal)).toEqual({ days: 2, date: '2026-11-28' });
   });
 
   it('fetches the bootstrap file once and reuses it', async () => {
@@ -35,8 +35,8 @@ describe('domain age from RDAP', () => {
       'https://rdap.example-registry.test/v1/domain/b.net': { events: [{ eventAction: 'registration', eventDate: '2026-11-01T00:00:00Z' }] },
     });
     const age = makeAgeLookup(f.fetchImpl, now);
-    expect(await age('a.com', signal)).toBeGreaterThan(2000);
-    expect(await age('b.net', signal)).toBe(29);
+    expect(await age('a.com', signal)).toEqual({ days: 2525, date: '2020-01-01' });
+    expect(await age('b.net', signal)).toEqual({ days: 29, date: '2026-11-01' });
     expect(f.calls.filter((c) => c.endsWith('dns.json'))).toHaveLength(1);
   });
 

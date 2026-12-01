@@ -17,6 +17,11 @@ const REAL = [
   'www.amazon.co.uk', 'www.paypal.com', 'www.barclays.co.uk', 'www.barclaycard.co.uk', 'www.hsbc.co.uk', 'www.natwest.com',
   'www.lloydsbank.com', 'www.santander.co.uk', 'www.halifax.co.uk', 'www.nationwide.co.uk', 'monzo.com', 'www.starlingbank.com',
   'www.revolut.com', 'www.netflix.com', 'www.apple.com', 'www.icloud.com', 'www.bbc.co.uk', 'www.tesco.com', 'www.wikipedia.org',
+  // Brands added 2026-12-01 (D-012), each address checked against the brand's own pages.
+  'tfl.gov.uk', 'www.postoffice.co.uk', 'corporate.postoffice.co.uk', 'www.tescobank.com', 'www.vodafone.co.uk', 'ee.co.uk', 'www.bt.com',
+  'www.o2.co.uk', 'news.virginmediao2.co.uk',
+  // A town and its businesses are not the toll crossing; a council site is not a scam.
+  'dartford.gov.uk', 'www.dartford-plumbing.example', 'www.coffee-shop.example', 'www.start-ups.example',
 ];
 
 describe('real UK websites (years old) look safe', () => {
@@ -47,6 +52,16 @@ describe('common scam patterns are likely scams', () => {
     ['royal-mail-fees.pages.dev', null, 'brand name + free hosting'],
     ['nhs-covid-pass.example', 2, 'brand name + brand new'],
     ['pay-parcel-fee.top', 4, 'brand new + cheap ending'],
+    ['ulez-penalty-pay.example', 6, 'TfL charge name + brand new'],
+    ['tfl-fine.example', 6, 'TfL name + brand new'],
+    ['dartcharge-unpaid.example', 3, 'Dartford Crossing charge name + brand new'],
+    ['postoffice-redelivery.example', 5, 'Post Office name + brand new'],
+    ['tesco-clubcard-points.example', 9, 'Tesco name + brand new'],
+    ['vodafone-bill-refund.example', 4, 'Vodafone name + brand new'],
+    ['ee-billing.example', 4, 'EE name + brand new'],
+    ['o2-refund.example', 4, 'O2 name + brand new'],
+    ['bt-payment.example', 4, 'BT name + brand new'],
+    ['vodafome.co.uk', 4, 'one letter from Vodafone + brand new'],
   ] as const)('%s (%s)', (host, age, _why) => {
     expect(oneStop(host, age).level).toBe('scam');
   });

@@ -217,3 +217,17 @@ link a likely scam when URLhaus lists that exact link as spreading malware right
   hosts took 1.09 s.
 - About, Privacy, the FAQ, README and SPEC now say what URLhaus covers (malware, not phishing) and what is
   sent (host names only).
+
+## 2026-12-01: "What we checked", message signs and more brands (D-012)
+
+- Brands: 8 added (TfL/ULEZ, Dartford Crossing, Post Office, Tesco/Clubcard, Vodafone, EE, O2, BT). Ten
+  new scam patterns failed before the change; 13 real and honest addresses (including dartford.gov.uk and
+  start-ups.example) stay safe. Fixed: a decoy of `tfl.gov.uk` read as HMRC.
+- "What we checked": seven rows per result with source and state; registration day from RDAP; URLhaus
+  "not checked" kept apart from "not listed"; check time shown in the visitor's time.
+- Message signs: five kinds, links taken out first, never part of the verdict.
+- Fixed in review: a link that ends on `tel:` or another non-web address said "It got as far as ." with
+  no name; it now names, and ages, the last website it reached.
+- Tests: unit 261 (was 223), SSRF 99, e2e 51 (one new test for both blocks), build OK, contrast OK, lint
+  23 old warnings. Screenshots at 390 and 1280 px looked right; AccessLint on localhost found nothing in the new
+  blocks.

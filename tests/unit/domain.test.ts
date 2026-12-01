@@ -27,6 +27,12 @@ describe('brandCheck', () => {
     expect(brandCheck('www.paypal.com.verify-account.example')).toEqual({ brand: 'PayPal', kind: 'decoy' });
   });
 
+  // Found while adding TfL: the first brand with a matching address won, so tfl.gov.uk read as HMRC (gov.uk).
+  it('a decoy names the brand whose real address it copies most exactly', () => {
+    expect(brandCheck('tfl.gov.uk.pay-fine.example')).toEqual({ brand: 'TfL', kind: 'decoy' });
+    expect(brandCheck('www.gov.uk.claim-refund.example')).toEqual({ brand: 'GOV.UK', kind: 'decoy' });
+  });
+
   it('letters from another alphabet or swapped digits are a look-alike', () => {
     expect(brandCheck('paypa1.com')).toEqual({ brand: 'PayPal', kind: 'lookalike' });
     expect(brandCheck('xn--pypal-4ve.com')).toEqual({ brand: 'PayPal', kind: 'lookalike' });

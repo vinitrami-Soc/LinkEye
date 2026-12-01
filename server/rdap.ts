@@ -6,6 +6,12 @@ const MAX_BYTES = 262_144;
 
 type Services = [string[], string[]][];
 
+/** When the registry says a domain was registered: the day (YYYY-MM-DD, UTC) and the whole days since. */
+export interface Registration {
+  days: number;
+  date: string;
+}
+
 async function readJson(res: Response): Promise<unknown> {
   const text = await res.text();
   if (text.length > MAX_BYTES) throw new Error('RDAP answer too large');
@@ -24,7 +30,7 @@ export function makeAgeLookup(fetchImpl: typeof fetch = fetch, now: () => Date =
     return list;
   }
 
-  return async function ageDays(domain: string, signal: AbortSignal): Promise<number | null> {
+  return async function registration(domain: string, signal: AbortSignal): Promise<Registration | null> {
     try {
       const tld = domain.split('.').at(-1)?.toLowerCase() ?? '';
       const list = await bootstrap(signal);
@@ -37,7 +43,7 @@ export function makeAgeLookup(fetchImpl: typeof fetch = fetch, now: () => Date =
       const registered = events.find((e) => e.eventAction === 'registration')?.eventDate;
       const when = registered ? Date.parse(registered) : Number.NaN;
       if (Number.isNaN(when)) return null;
-      return Math.max(0, Math.floor((now().getTime() - when) / DAY));
+      return { days: Math.max(0, Math.floor((now().getTime() - when) / DAY)), date: new Date(when).toISOString().slice(0, 10) };
     } catch {
       return null;
     }

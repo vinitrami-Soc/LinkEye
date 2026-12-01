@@ -25,7 +25,15 @@ const scam: LinkResult = {
   finalUrl: 'https://evri.com.parcel-help.example/redeliver?id=88',
   domain: 'parcel-help.example',
   ageDays: 5,
+  registered: '2026-11-26',
   stopped: null,
+  checks: [
+    { label: 'Real website', result: 'parcel-help.example', source: 'Public Suffix List', state: 'info' },
+    { label: 'Registered', result: '26 November 2026, 5 days ago', source: 'The registry’s record (RDAP)', state: 'warn' },
+    { label: 'Malware list', result: 'Couldn’t check this time', source: 'URLhaus (abuse.ch), asked during this check', state: 'unknown' },
+    { label: 'Brand names', result: 'Pretends to be Evri', source: 'LinkEye’s brand list', state: 'danger' },
+    { label: 'Encryption', result: 'The last page uses https', source: 'The website’s own answer', state: 'ok' },
+  ],
 };
 const safe: LinkResult = {
   level: 'safe',
@@ -51,7 +59,7 @@ const careful: LinkResult = {
 
 type Mock = { status: number; body: InspectResponse | { error: string } };
 const MOCKS: Record<string, Mock> = {
-  scam: { status: 200, body: { results: [scam], more: 0 } },
+  scam: { status: 200, body: { results: [scam], more: 0, checkedAt: '2026-12-01T12:00:00.000Z', signs: ['It asks for a small payment (£1.45). A tiny fee is a common way to get your card details.'] } },
   safe: { status: 200, body: { results: [safe], more: 0 } },
   careful: { status: 200, body: { results: [careful], more: 0 } },
   multi: { status: 200, body: { results: [scam, safe], more: 2 } },
@@ -151,6 +159,21 @@ test.describe('behaviour', () => {
     await expect(page.locator('#stamp')).toHaveText('Likely scam');
     await expect(page.locator('#progress')).toContainText('The real website is parcel-help.example');
     await expect(page.locator('#base .reg')).toHaveText('parcel-help.example');
+  });
+
+  test('the result shows what was checked, where each fact came from, and signs in the message', async ({ page }) => {
+    await check(page, 'scam', true);
+    await expect(page.locator('#result-note')).toContainText(/^Checked live at \d\d:\d\d on \d{1,2} December 2026\. Nothing you pasted was stored\.$/);
+    const rows = page.locator('#checked-list li');
+    await expect(rows).toHaveCount(5);
+    await expect(rows.nth(3)).toHaveClass(/ck--danger/);
+    await expect(rows.nth(3)).toContainText('Pretends to be Evri');
+    await expect(rows.nth(3)).toContainText('Red flag · LinkEye’s brand list');
+    await expect(rows.nth(2)).toContainText('Not checked');
+    await expect(page.locator('#signs-list li')).toHaveText(['It asks for a small payment (£1.45). A tiny fee is a common way to get your card details.']);
+    await check(page, 'safe');
+    await expect(page.locator('#signs')).toBeHidden();
+    await expect(page.locator('#checked')).toBeHidden();
   });
 
   test('only a safe result offers Open anyway, in a new tab without a referrer', async ({ page }) => {

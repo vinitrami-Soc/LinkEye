@@ -28,6 +28,20 @@ export interface Hop {
   flags: Flag[];
 }
 
+/**
+ * One check LinkEye ran, for the "What we checked" list. `state`: ok (nothing wrong), info (a fact, not a
+ * judgement), warn, danger, or unknown (the check couldn't run).
+ */
+export type CheckState = 'ok' | 'info' | 'warn' | 'danger' | 'unknown';
+
+export interface Check {
+  label: string;
+  result: string;
+  /** Where the fact came from. */
+  source: string;
+  state: CheckState;
+}
+
 export interface LinkResult {
   level: Level;
   summary: string;
@@ -44,6 +58,10 @@ export interface LinkResult {
   domain?: string | null;
   /** Days since the last stop's domain was registered, or null when unknown. Set by the server. */
   ageDays?: number | null;
+  /** The day the registry says that domain was registered (YYYY-MM-DD), or null when unknown. */
+  registered?: string | null;
+  /** Every check that ran, what it found and where the fact came from. Set by the server. */
+  checks?: Check[];
   /** Why following stopped early, if it did. */
   stopped?: StopReason | null;
 }
@@ -55,6 +73,10 @@ export interface InspectResponse {
   results: LinkResult[];
   /** Links found beyond the ones checked. */
   more: number;
+  /** When the server ran the check (ISO 8601). */
+  checkedAt?: string;
+  /** Signs in the message itself that scam texts often use, in plain sentences. They never change a verdict. */
+  signs?: string[];
 }
 
 export type ApiError = 'invalid' | 'no-link' | 'method' | 'too-large' | 'type' | 'rate' | 'server';
