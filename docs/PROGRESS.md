@@ -201,3 +201,19 @@ honest new site. A live run of big UK sites found a second one: `http://tesco.co
 Checked at the same time and found correct: big UK sites reached over `http://` (Nationwide, YouTube,
 GOV.UK, HSBC, Amazon) take 3 same-site hops and look safe. `intelpulse.vinitrami.co.in` did not answer from
 Vercel (unreachable), which is reported as it is.
+
+## 2026-12-01: URLhaus added (D-011)
+
+The owner made an abuse.ch account. LinkEye now asks URLhaus about each stop on the route and calls a
+link a likely scam when URLhaus lists that exact link as spreading malware right now.
+
+- `server/urlhaus.ts` sends only host names; the exact match happens on our server. Wired in
+  `api/inspect.ts` from `URLHAUS_AUTH_KEY`; it runs alongside the domain-age lookup, inside the same 8 s.
+- Tests first (they failed before the code): only the host is sent, with the `Auth-Key` header; only
+  `online` entries count; one call per host; no key means no call; every failure means "not checked";
+  private and non-web stops are never sent; a URLhaus failure leaves the check standing.
+- Live call from this session, real API, host names only: an online link on github.com was found;
+  github.com's home page, example.com (offline test entry) and linkeye.vinitrami.co.in were not. Three
+  hosts took 1.09 s.
+- About, Privacy, the FAQ, README and SPEC now say what URLhaus covers (malware, not phishing) and what is
+  sent (host names only).

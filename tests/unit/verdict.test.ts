@@ -145,6 +145,20 @@ describe('verdict', () => {
     expect(r.reasons.map((x) => x.text)).toEqual(['The last page isn’t encrypted.']);
   });
 
+  it('a link URLhaus lists as spreading malware right now is a likely scam, and the stop says so', () => {
+    const r = buildResult(
+      new URL('https://bit.ly/apk'),
+      route([hop('https://bit.ly/apk', 301), hop('http://drop.example/app.apk', 200)]),
+      4000,
+      new Set(['http://drop.example/app.apk']),
+    );
+    expect(r.level).toBe('scam');
+    expect(r.summary).toBe('This link is on a public list of links that spread malware. It ends up on drop.example.');
+    expect(r.reasons[0]).toEqual({ severity: 'danger', text: 'URLhaus, a public list of links that spread malware, has this link on it and marks it as active.' });
+    expect(r.hops[1]?.flags).toContainEqual({ severity: 'danger', text: 'On a public list of malware links' });
+    expect(r.hops[0]?.flags).not.toContainEqual({ severity: 'danger', text: 'On a public list of malware links' });
+  });
+
   it('two strong warning signs together make a likely scam', () => {
     expect(buildResult(new URL('https://pay-fee.top/'), route([hop('https://pay-fee.top/', 200)]), 3).level).toBe('scam');
     const evri = buildResult(new URL('https://evri-redelivery.example/'), route([hop('https://evri-redelivery.example/', 200)]), 5);

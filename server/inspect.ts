@@ -9,6 +9,8 @@ import { buildResult } from './verdict.js';
 export interface Deps {
   fetcher: Fetcher;
   age: (domain: string, signal: AbortSignal) => Promise<number | null>;
+  /** The `href`s of these links that a list of known malware links has on it right now. */
+  listed: (urls: URL[], signal: AbortSignal) => Promise<Set<string>>;
   maxHops: number;
   hopMs: number;
   totalMs: number;
@@ -25,15 +27,15 @@ async function inspectOne(start: URL, deps: Deps, signal: AbortSignal): Promise<
   // A site on a hosting platform has no registration of its own: asking would return the platform's age.
   const host = last.url.hostname;
   const domain = route.stopped === 'blocked' || hostingPlatform(host) ? null : icannDomain(host);
-  let ageDays: number | null = null;
-  if (domain && !signal.aborted) {
-    try {
-      ageDays = await deps.age(domain, signal);
-    } catch {
-      ageDays = null;
-    }
-  }
-  return buildResult(start, route, ageDays);
+  // A private address never leaves the server, and a stop that isn't a web address has no host to ask about.
+  const web = route.hops
+    .map((h) => h.url)
+    .filter((u, i, all) => (u.protocol === 'http:' || u.protocol === 'https:') && !(route.stopped === 'blocked' && i === all.length - 1));
+  const [ageDays, listed] = await Promise.all([
+    domain && !signal.aborted ? deps.age(domain, signal).catch(() => null) : null,
+    web.length && !signal.aborted ? deps.listed(web, signal).catch(() => new Set<string>()) : new Set<string>(),
+  ]);
+  return buildResult(start, route, ageDays, listed);
 }
 
 export async function inspectText(text: string, deps: Deps): Promise<InspectResponse> {

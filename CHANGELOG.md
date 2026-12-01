@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Known malware links:** each stop is checked against URLhaus (abuse.ch). Only website names are sent.
+- **Fewer false alarms:** a website a few months old with nothing else wrong, and an http site that
+  refuses the check, no longer get "Be careful".
+
 ## 1.0.0 (2026-11-30)
 
 The first release.

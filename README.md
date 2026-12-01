@@ -99,8 +99,9 @@ before any deploy.
 
 ## What it can't see
 
-Redirects made by a page's own scripts, scam sites that show a clean page to bots, and lists of known scam
-links (no threat feed yet). So LinkEye never says a link is safe: it says it found no red flags.
+Redirects made by a page's own scripts, scam sites that show a clean page to bots, and lists of known
+phishing pages (the one list it checks, URLhaus, covers links that spread malware). So LinkEye never says a
+link is safe: it says it found no red flags.
 
 <p align="center">
   <img src="docs/readme/phone.png" width="320" alt="LinkEye on a phone: the same blue page, with the headline over four lines, the magnifier, and the Menu button in the header.">

@@ -65,6 +65,9 @@ Rules:
   data; errors are logged as a code only.
 - The domain-age lookup sends only the registrable domain to that registry's RDAP server. The privacy page
   says so.
+- The URLhaus lookup sends abuse.ch only the host name of each stop, never the link, and never a stop that
+  points into a private network or isn't a web address. The exact link is matched on our server. The key
+  lives only in Vercel's `URLHAUS_AUTH_KEY`; it is never logged or returned. The privacy page says so.
 - QR images are decoded in the browser and never uploaded.
 - The `x-forwarded-for` address is used only as an in-memory counter key and expires with the instance.
 

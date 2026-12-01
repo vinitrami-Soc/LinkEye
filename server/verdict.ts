@@ -37,7 +37,8 @@ function host(url: URL): string {
   return url.hostname.replace(/^\[|\]$/g, '');
 }
 
-export function buildResult(input: URL, route: FollowResult, ageDays: number | null): LinkResult {
+/** `listed`: the `href`s of stops that URLhaus lists as spreading malware right now. */
+export function buildResult(input: URL, route: FollowResult, ageDays: number | null, listed: ReadonlySet<string> = new Set()): LinkResult {
   const last = route.hops.at(-1)!;
   const finalHost = host(last.url);
   const reached = route.stopped === null;
@@ -49,6 +50,7 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
     const shortener = isShortener(host(h.url));
     const kind: HopKind = isLast && reached ? 'final' : shortener ? 'shortener' : i === 0 ? 'start' : 'redirect';
     const flags: Flag[] = [];
+    if (listed.has(h.url.href)) flags.push({ severity: 'danger', text: 'On a public list of malware links' });
     if (shortener) flags.push({ severity: 'warn', text: 'Hides the real address' });
     if (isLast && route.stopped) flags.push({ severity: route.stopped === 'blocked' ? 'danger' : 'warn', text: STOP_NOTES[route.stopped]! });
     return {
@@ -75,6 +77,8 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   // Strong signs: one alone means Be careful; two together mean Likely scam (docs/SPEC.md).
   const strong: string[] = [];
 
+  const malware = route.hops.some((h) => listed.has(h.url.href));
+  if (malware) danger.push('URLhaus, a public list of links that spread malware, has this link on it and marks it as active.');
   if (route.stopped === 'blocked') danger.push('This link points into a private network, which a real website never does.');
   if (route.stopped === 'scheme') danger.push('The link tried to send you somewhere that isn’t a web page.');
   if (input.username || input.password) {
@@ -111,15 +115,17 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   const summary =
     level === 'safe'
       ? `No red flags found. ${ends}`
-      : pretend?.hit
-        ? `This link pretends to be ${pretend.hit.brand}. ${ends}`
-        : level === 'scam' && brand
-          ? `This link uses the name ${brand.brand}, but the website isn’t ${brand.brand}’s. ${ends}`
-          : level === 'scam'
-            ? `This link has strong signs of a scam. ${ends}`
-            : incomplete
-              ? `We couldn’t finish checking this link. ${ends}`
-              : `Something about this link looks off. ${ends}`;
+      : malware
+        ? `This link is on a public list of links that spread malware. ${ends}`
+        : pretend?.hit
+          ? `This link pretends to be ${pretend.hit.brand}. ${ends}`
+          : level === 'scam' && brand
+            ? `This link uses the name ${brand.brand}, but the website isn’t ${brand.brand}’s. ${ends}`
+            : level === 'scam'
+              ? `This link has strong signs of a scam. ${ends}`
+              : incomplete
+                ? `We couldn’t finish checking this link. ${ends}`
+                : `Something about this link looks off. ${ends}`;
 
   return {
     level,

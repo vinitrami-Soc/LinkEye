@@ -304,3 +304,27 @@ Decided 2026-11-30, at the owner's request ("/brag use karke video").
   gave way to the owner's one-minute brief.
 - Higgsfield vocal: quoted at 8.72 credits for 60 seconds with vocals; the account holds 0.05, so it was not
   used. It needs the owner to buy credits first.
+
+## D-011: URLhaus, the first threat feed
+
+Decided 2026-12-01: the owner made an abuse.ch account, accepted its terms and chose URLhaus over Google
+Web Risk, which needs a billing account.
+
+- What it covers: links that spread malware. URLhaus does not take phishing pages
+  ([API page](https://urlhaus.abuse.ch/api/)), so fake login and payment pages are still caught only by
+  LinkEye's own checks. The site says so.
+- How it is asked: `POST https://urlhaus-api.abuse.ch/v1/host/` with the form field `host` and the key in
+  the `Auth-Key` header (abuse.ch's own client, [lookup_url.py](https://github.com/abusech/URLhaus/blob/master/lookup_url.py),
+  and a live call on 2026-12-01). Only each stop's host name is sent, never the link, so the privacy
+  promise ("never the full link") still holds; the exact link is matched on our server.
+- What counts: an exact link with `url_status: "online"`. A live call on 2026-12-01 found
+  `https://example.com/` on the list, offline, tagged "test", so a bare "is on the list" would have
+  flagged a harmless page. A match is proof (Likely scam); a failure means "not checked", never a guess.
+- Known limit (shortcut in `server/urlhaus.ts`): a host answer holds at most the 100 newest links. On
+  2026-12-01 `github.com` had 65,836 and the 100 returned covered about 13 hours, so an older link on a
+  very busy host can be missed. The `/v1/url/` lookup would catch it but sends the whole link; that is the
+  owner's call.
+- Key: Vercel environment variable `URLHAUS_AUTH_KEY` (Production and Preview, marked Sensitive), set by
+  the owner. Without it the lookup sends nothing. No new dependency: Node's `fetch`.
+- Terms: free for non-commercial use; commercial use may need a Spamhaus subscription
+  ([terms](https://abuse.ch/terms-of-use/), checked 2026-11-30). LinkEye is free and non-commercial.

@@ -5,10 +5,12 @@ import type { Deps } from '../server/inspect.js';
 import { makeLimiter } from '../server/ratelimit.js';
 import { makeAgeLookup } from '../server/rdap.js';
 import { makeRequest } from '../server/request.js';
+import { makeUrlhausLookup } from '../server/urlhaus.js';
 
 const deps: Deps = {
   fetcher: makeRequest(guardedLookup()),
   age: makeAgeLookup(),
+  listed: makeUrlhausLookup(process.env.URLHAUS_AUTH_KEY),
   maxHops: 10,
   hopMs: 4000,
   totalMs: 8000,

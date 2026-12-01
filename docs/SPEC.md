@@ -12,7 +12,8 @@ Phase 1. Written 2026-11-30. The final design is the Kinetic Type prototype (ver
 4. The page shows, per link: a verdict, the reasons, every stop, the real website highlighted, and what to
    do next.
 
-Not in v1: threat feeds (owner decision, see `docs/RESEARCH.md`), redirects made by page scripts or
+One threat feed: URLhaus, for links that spread malware (`docs/DECISIONS.md` D-011). Not in v1: lists of
+phishing pages, redirects made by page scripts or
 `<meta refresh>` (only HTTP redirects are followed), accounts, history, browser extensions.
 
 ## API
@@ -97,6 +98,7 @@ you were sent counts even when the route ends somewhere harmless.
 
 | Check | Kind | Reason (plain words) |
 |---|---|---|
+| URLhaus lists a stop on the route, exactly, as spreading malware right now (`url_status: online`) | proof | "URLhaus, a public list of links that spread malware, has this link on it and marks it as active." |
 | A brand's real address written in front of another website (`royalmail.com.secure-login.example`) | proof | "The address puts Royal Mail’s real address in front of a different website, secure-login.example." |
 | Letters from another alphabet or digit swaps spell a brand (`paypa1`, Cyrillic `а`) | proof | "paypa1.com is spelled to look like PayPal, with letters swapped for look-alikes." |
 | `user@host` trick | proof | "Everything before the @ in this link is ignored. The real website is …" |
@@ -123,8 +125,12 @@ warning. `tests/unit/corpus.test.ts` holds real UK websites that must look safe 
 must be likely scams; any wrong verdict found later becomes a new case there.
 
 What these checks cannot see: redirects made by page scripts or `<meta refresh>`, sites that show a clean
-page to bots and a scam to phones, and lists of known bad links (no threat feed in v1). The page and the
-About page say so.
+page to bots and a scam to phones, lists of phishing pages (URLhaus covers only malware links), and an older
+URLhaus entry on a very busy host (its host answer holds the 100 newest links). The page and the About page
+say so.
+
+URLhaus is asked about each stop's host name, never the link, and only when `URLHAUS_AUTH_KEY` is set. If it
+fails or is slow, the rest of the check stands and no URLhaus reason is given.
 
 ## Limits and abuse
 
