@@ -5,7 +5,8 @@ Phase 1. Written 2026-11-30. The final design is the Kinetic Type prototype (ver
 
 ## What v1 does
 
-1. A visitor pastes a link or a whole message, or picks a QR image (decoded on the phone).
+1. A visitor pastes a link or a whole message, picks a QR image (decoded on the phone), or, on Android with
+   LinkEye installed, shares a text message to it from the share sheet (D-013).
 2. The browser sends the text to `POST /api/inspect`.
 3. The server finds up to 3 links, follows each one hop by hop without loading any page body, and checks
    every stop.

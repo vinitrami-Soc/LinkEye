@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Install and share:** LinkEye can be added to the home screen, and on Android a text message can be
+  shared straight to it; the message stays on the phone until it is checked.
+- **Steadier page:** nothing jumps while the headline animates; Lighthouse mobile 100 in all four categories.
 - **Known malware links:** each stop is checked against URLhaus (abuse.ch). Only website names are sent.
 - **What we checked:** every result lists each check, what it found and where the fact came from,
   including the day the website was registered and the time of the check.

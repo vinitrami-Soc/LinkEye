@@ -243,6 +243,10 @@ What version 2 adds:
 - **Headline that reacts:** letters rise and widen one by one on load (UI UX Pro Max "char stagger"
   preset, 18 ms apart), then lift, tilt and turn yellow as the cursor passes. The 3D extrusion swings
   away from the cursor like a moving light. On touch, a tap sends a wave through the letters.
+  Changed 2026-12-02 (D-013): the letters used to widen on the font's width axis (62% to 125%), which
+  re-wrapped the headline while it played and pushed the page down (Lighthouse layout shift 0.59). They now
+  keep their final width from the first frame and widen with `scaleX`, so nothing below them moves. The
+  magnifier also moves with `translate` instead of `left`.
 - **Route tunnel:** a 3D stage where each stop flies at you from the distance over a moving floor grid.
   At the last stop the fake brand part ("royalmail.com.") tips over and turns to an outline, the real
   website gets the yellow highlighter, and a "Likely scam" stamp lands. It plays when first scrolled to,

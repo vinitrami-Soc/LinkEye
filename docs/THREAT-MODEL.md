@@ -71,6 +71,10 @@ Rules:
 - The message-signs check reads the pasted text in memory on our server and keeps nothing; it calls no
   other service.
 - QR images are decoded in the browser and never uploaded.
+- Text shared from another app (Android share sheet, D-013) arrives as a POST to `/share/`, which the service
+  worker answers on the phone: it keeps the text in Cache Storage only until the page reads and deletes it,
+  then the page checks it like pasted text. It never goes in a web address, so no request log can hold it.
+  The worker intercepts nothing else and caches nothing else.
 - The `x-forwarded-for` address is used only as an in-memory counter key and expires with the instance.
 
 ### T5. Markup injection and XSS
@@ -82,6 +86,7 @@ Rules:
 - CSP: `default-src 'none'`; scripts, styles, fonts, images and `connect` from `'self'` only;
   `frame-ancestors 'none'`; `base-uri 'none'`; `form-action 'self'`. `script-src` also has
   `'wasm-unsafe-eval'` so the QR polyfill can compile its WebAssembly; it does not allow JavaScript `eval`.
+  `manifest-src 'self'` and `worker-src 'self'` allow only LinkEye's own manifest and `public/sw.js`.
   The same CSP is in `vercel.json` and in the preview server, and a unit test keeps them equal.
 - No inline `style` attributes in the HTML (a test checks); motion uses classes and the CSSOM.
 

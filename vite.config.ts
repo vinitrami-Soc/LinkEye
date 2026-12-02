@@ -45,6 +45,9 @@ export const csp = [
   "font-src 'self'",
   "img-src 'self'",
   "connect-src 'self'",
+  // The web app manifest and the share-target service worker (public/sw.js), both from LinkEye itself.
+  "manifest-src 'self'",
+  "worker-src 'self'",
   "base-uri 'none'",
   "form-action 'self'",
   "frame-ancestors 'none'",

@@ -379,3 +379,46 @@ test.describe('review fixes', () => {
     await expect(page.locator('#tunnel .frame .th')).toHaveText('2606:4700::1111');
   });
 });
+
+// The Android share sheet sends a POST to the manifest's share_target. The service worker keeps the text on the
+// phone, opens the page, and the page checks it; nothing about it is left behind, and it never goes in an address.
+test.describe('install and share', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('the page offers a manifest with icons and a POST share target', async ({ page, request }) => {
+    await page.goto('/');
+    const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+    const manifest = await (await request.get(href ?? '')).json();
+    expect(manifest).toMatchObject({ name: 'LinkEye', start_url: '/', display: 'standalone' });
+    expect(manifest.share_target).toEqual({ action: '/share/', method: 'POST', enctype: 'application/x-www-form-urlencoded', params: { title: 'title', text: 'text', url: 'url' } });
+    for (const icon of manifest.icons) expect((await request.get(icon.src)).headers()['content-type']).toBe('image/png');
+    expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
+  });
+
+  test('text shared from another app is checked, and is gone from the phone afterwards', async ({ page }) => {
+    const seen: unknown[] = [];
+    await mockApi(page, 'scam', seen);
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await page.evaluate(() => {
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = '/share/';
+      for (const [name, value] of [['title', ''], ['text', 'Evri: your parcel is held, pay at https://bit.ly/x']]) {
+        const field = document.createElement('input');
+        field.name = name ?? '';
+        field.value = value ?? '';
+        form.append(field);
+      }
+      document.body.append(form);
+      form.submit();
+    });
+    await expect(page.locator('#result')).toHaveClass(/is-in/);
+    expect(seen).toEqual([{ text: 'Evri: your parcel is held, pay at https://bit.ly/x' }]);
+    await expect(page.locator('#input')).toHaveValue('Evri: your parcel is held, pay at https://bit.ly/x');
+    expect(page.url()).not.toContain('bit.ly');
+    expect(page.url()).not.toContain('#shared');
+    expect(await page.evaluate(async () => (await caches.open('linkeye-share')).keys().then((k) => k.length))).toBe(0);
+  });
+});

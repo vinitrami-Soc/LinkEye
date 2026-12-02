@@ -82,6 +82,7 @@ npm run build         # production build to dist/
 npm run preview       # serves dist/ with the production CSP on port 4173
 npm run test:e2e      # builds, serves with the real CSP, runs Playwright with the API mocked
 npm run og            # builds, then renders public/og.png and the README pictures in docs/readme/
+npm run icons         # renders the app icons in public/icons/ from public/favicon.svg
 ```
 
 Screenshots land in `design/screenshots/` (git-ignored). The final design (Kinetic Type) is recorded in

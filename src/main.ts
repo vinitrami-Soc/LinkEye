@@ -194,6 +194,32 @@ copy.addEventListener('click', async () => {
   window.setTimeout(() => setLabel(copyLabel, 'Copy link'), 2200);
 });
 
+// ---------- Shared from another app ----------
+// On Android, an installed LinkEye appears in the share sheet. public/sw.js keeps the shared text on the phone
+// and opens /#shared; the page reads it once, deletes it and checks it, as if it had been pasted.
+async function takeShared(): Promise<string | null> {
+  if (location.hash !== '#shared' || !('caches' in window)) return null;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const cache = await caches.open('linkeye-share');
+    const shared = await cache.match('/share/latest');
+    await cache.delete('/share/latest');
+    return (await shared?.text())?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+void takeShared().then((text) => {
+  if (!text) return;
+  input.value = text;
+  help.className = 'help is-found';
+  help.textContent = 'Shared from another app. It stayed on your phone until this check.';
+  void run(text);
+});
+
+if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
+
 // ---------- Offline banner ----------
 const syncOnline = () => {
   banner.hidden = navigator.onLine;

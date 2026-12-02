@@ -91,6 +91,7 @@ export function initLoupe(): Loupe | null {
   new ResizeObserver(fitText).observe(strip);
   document.fonts.ready.then(() => {
     fitText();
+    strip.classList.add('fitted');
     window.setTimeout(() => glideTo(realValue(), 2200), 500);
   });
 

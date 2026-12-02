@@ -8,6 +8,10 @@
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#2433ff" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="preload" href="/node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource-variable/atkinson-hyperlegible-mono/files/atkinson-hyperlegible-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:title" content="LinkEye: see where a link goes before you tap it" />
     <meta property="og:description" content="Paste a link, a scam text or a QR code. LinkEye shows every hop, the real website and a plain-English verdict." />
     <meta property="og:image" content="https://linkeye.vinitrami.co.in/og.png" />
@@ -131,6 +135,7 @@
         <h2 id="faq-title" class="sec-h">Questions</h2>
         <details><summary>Does LinkEye open the link?<i aria-hidden="true"></i></summary><p>No. Our server asks each stop where it leads, without loading the page in your browser. You never touch the website.</p></details>
         <details><summary>Is “Looks safe” a guarantee?<i aria-hidden="true"></i></summary><p>No. It means we found no red flags. New scam sites appear every day, so stay careful with any message that asks for money, passwords or card details.</p></details>
+        <details><summary>Can I share a text straight to LinkEye?<i aria-hidden="true"></i></summary><p>On Android, yes. Open LinkEye in Chrome and choose Install app (or Add to home screen) from the menu. Then press Share on a text message and pick LinkEye: it opens and checks the message. On iPhone, copy the message and paste it here; iPhones don’t let websites appear in the share sheet.</p></details>
         <details><summary>What happens to what I paste?<i aria-hidden="true"></i></summary><p>It is used for the check and then dropped. We don’t store it, log it or send it to analytics. To learn a website’s age we ask its registry, and to check a public list of malware links we ask abuse.ch (URLhaus), about the website name only, never the full link.</p></details>
         <details><summary>Can I check a QR code?<i aria-hidden="true"></i></summary><p>Yes. Pick a screenshot or photo of the code. It is read on your phone, and only the link inside is checked.</p></details>
         <details><summary>Is it free?<i aria-hidden="true"></i></summary><p>Yes. LinkEye is free and open source under the MIT licence.</p></details>

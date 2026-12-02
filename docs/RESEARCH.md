@@ -26,7 +26,7 @@ Phase 0, steps 2 and 3. Checked 2026-11-30. Where a source could not confirm a f
 | Topic | Finding | Decision |
 |---|---|---|
 | QR decoding | `BarcodeDetector` is not Baseline: partial in Chromium, off or missing in Safari and Firefox ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Barcode_Detection_API), [caniuse](https://caniuse.com/mdn-api_barcodedetector)) | Use the native API when present, else the `barcode-detector` polyfill (MIT, ZXing in WebAssembly), loaded only when someone picks an image. Pin `barcode-detector@3.2.4`. Its WebAssembly file must be self-hosted: by default it is fetched from a CDN, which the CSP and the privacy promise both forbid |
-| Share to LinkEye | Web Share Target works only for installed web apps, in practice Chrome on Android; iOS Safari does not support it ([caniuse](https://caniuse.com/mdn-manifests_webapp_share_target), [Chrome docs](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target)) | PWA phase: `share_target` with `GET` and `text`/`url` params that fill the box. iPhone users paste or use the QR button |
+| Share to LinkEye | Web Share Target works only for installed web apps, in practice Chrome on Android; iOS Safari does not support it ([caniuse](https://caniuse.com/mdn-manifests_webapp_share_target), [Chrome docs](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target)) | Built 2026-12-02 with `POST`, not `GET`: a GET share puts the message in the web address, where request logs keep it (D-013). iPhone users paste or use the QR button |
 | Fonts | `@fontsource-variable/archivo` 5.3.0 (OFL) ships the width axis the final design animates | Self-host it like the Atkinson fonts; no Google Fonts in production |
 
 ## Competitor scan

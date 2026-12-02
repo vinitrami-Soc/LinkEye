@@ -360,3 +360,36 @@ following `<meta refresh>`, were not chosen).
   the reasons, the heading of "Other links"), take every colour from tokens, and write each state out in
   words so it never rests on colour alone. Checked at 390 and 1280 px; AccessLint on the rendered result
   (localhost) found nothing in the new blocks.
+
+## D-013: Installable app, Android share target, and the Lighthouse fixes
+
+Decided 2026-12-02: the owner asked for the three items left in PROGRESS (a real-phone test, Lighthouse, and
+sharing a text to LinkEye on Android) to be done before the Product Hunt launch, since most visitors will be
+on a phone.
+
+- **Installable.** `public/manifest.webmanifest` (name, `start_url` and `scope` `/`, `display: standalone`,
+  icons 192, 512 and a 512 maskable) and `public/sw.js`. The icons are rendered from `public/favicon.svg` by
+  `npm run icons`, so the home-screen icon is the favicon's mark. The manifest has no colours of its own (the
+  raw-colour rule); the page's `theme-color` meta still colours the browser bar. Chromium's own
+  `Page.getInstallabilityErrors` returned none on the production build (2026-12-02).
+- **Share target, POST not GET.** RESEARCH.md planned a `GET` share target, which would put the shared message
+  in the page's web address, where Vercel's request logs could keep it. It is a `POST` to `/share/` instead,
+  answered inside the phone by the service worker: the text goes into Cache Storage, the worker opens
+  `/#shared`, and the page reads it, deletes it and checks it. Android sends links in `text` (its share sheet
+  has no url field: [Chrome docs](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target)),
+  so title, text and url are joined, without repeats, and cut at 2,000 characters. iPhones don't support web
+  share targets, so the FAQ tells iPhone users to paste. The worker handles only that one POST; it caches
+  nothing else and the site does not work offline (it needs the network to check anything).
+- **CSP.** `manifest-src 'self'` and `worker-src 'self'` added, in `vercel.json` and the preview server;
+  without `manifest-src`, `default-src 'none'` blocks the manifest.
+- **Lighthouse.** `lighthouse@13.6.0` (Google's own tool, npm, checked 2026-12-02), installed in a scratch
+  folder with `--ignore-scripts`, not added to the project. Mobile defaults, headless Chromium, run only
+  against LinkEye's own pages. Before: home Performance 78 (layout shift 0.592), SEO 91 on all pages
+  (`robots.txt` missing). Causes found by measuring each frame: the headline widened on the font's width axis
+  and re-wrapped (the page below moved 79 px); the loupe line jumped from 16 px to its fitted size; the lens
+  moved with `left`; fonts swapped in late. Fixes: `scaleX` instead of `font-stretch`, the loupe line hidden
+  until it is sized, the lens moved with `translate`, the two first-screen fonts preloaded, and a
+  `robots.txt` that allows everything. The experimental "Agentic Browsing" category (llms.txt, an ARD
+  manifest, WebMCP) is "still under development" in Lighthouse's own words and is not acted on.
+- **Real phones.** Can't be done from here: the owner runs the checklist in PROGRESS on an Android phone
+  (Chrome) and an iPhone (Safari) before launch.

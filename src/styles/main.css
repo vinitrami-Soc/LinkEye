@@ -50,8 +50,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 h1{position:relative;margin:0;font:900 clamp(2.5rem,5.6vw + .6rem,5.25rem)/.98 var(--font-display);font-stretch:125%;letter-spacing:-.03em;perspective:600px;text-shadow:1px 1px 0 var(--color-blue-deep),2px 2px 0 var(--color-blue-deep),3px 3px 0 var(--color-blue-deep),4px 4px 0 var(--color-blue-deep),5px 5px 0 var(--color-blue-deep),6px 6px 0 var(--color-blue-deep),7px 7px 0 var(--color-blue-deep),8px 8px 0 var(--color-blue-deep),14px 18px 24px var(--shade-ink-35)}
 h1:focus{outline:none}
 .word{display:inline-block;white-space:nowrap}
-.ch{display:inline-block;font-stretch:62%;opacity:0;transform:translateY(.45em) rotateX(-60deg);transform-origin:50% 100%;transition:font-stretch 1s var(--ease) calc(var(--i)*18ms),opacity .3s calc(var(--i)*18ms),transform .8s var(--spring) calc(var(--i)*18ms),color .3s}
-h1.in .ch{font-stretch:125%;opacity:1;transform:translateY(var(--ly,0em)) rotateX(var(--lr,0deg)) scale(var(--ls,1))}
+/* Letters keep their final width from the first frame and widen with a transform, so the lines below never move. */
+.ch{display:inline-block;opacity:0;transform:translateY(.45em) rotateX(-60deg) scaleX(.5);transform-origin:50% 100%;transition:opacity .3s calc(var(--i)*18ms),transform 1s var(--spring) calc(var(--i)*18ms),color .3s}
+h1.in .ch{opacity:1;transform:translateY(var(--ly,0em)) rotateX(var(--lr,0deg)) scale(var(--ls,1))}
 h1.live .ch{transition:transform .35s var(--ease),color .3s}
 .ch.hot{color:var(--color-yellow)}
 .stagegrid{display:grid;gap:28px}
@@ -62,13 +63,16 @@ h1.live .ch{transition:transform .35s var(--ease),color .3s}
 .strip.dragging{cursor:grabbing}
 .line{position:absolute;inset:0 16px;display:flex;align-items:center;white-space:nowrap;font:400 16px/1 var(--font-mono);pointer-events:none}
 .line>span{flex:none}
+/* Hidden until the script has sized it with the real font, so it never jumps from 16 px to its fitted size. */
+.strip:not(.fitted) .line{visibility:hidden}
 .line--base{color:var(--shade-white-78)}
 .line--base .reg{text-decoration:underline;text-decoration-color:var(--color-yellow);text-decoration-thickness:2px;text-underline-offset:3px}
 .zoom{position:absolute;inset:0;overflow:hidden;background:var(--color-white);clip-path:circle(calc(var(--r) - 7px) at var(--lx) 50%);pointer-events:none}
 .line--zoom{color:var(--color-black);transform:scale(var(--m));transform-origin:calc(var(--lx) - 16px) 50%}
 .line--zoom .sub{color:var(--color-sub)}
 .line--zoom .reg{font-weight:700;background:var(--color-yellow);box-shadow:0 0 0 2px var(--color-yellow)}
-.lens{position:absolute;top:50%;left:var(--lx);width:calc(var(--r)*2);height:calc(var(--r)*2);translate:-50% -50%;border-radius:50%;border:9px solid var(--color-black);box-shadow:0 22px 30px -10px var(--shade-ink-60),inset 0 0 0 2px var(--shade-white-60),inset 0 0 0 5px var(--shade-red-18),inset 0 0 0 8px var(--shade-blue-14),inset 14px 18px 26px var(--shade-white-35);rotate:var(--rot,0deg);transition:rotate .5s var(--spring),border-color .3s;pointer-events:none}
+/* Moved with translate, not left: a gliding lens moves pixels, not the layout. */
+.lens{position:absolute;top:50%;left:0;width:calc(var(--r)*2);height:calc(var(--r)*2);translate:calc(var(--lx) - 50%) -50%;border-radius:50%;border:9px solid var(--color-black);box-shadow:0 22px 30px -10px var(--shade-ink-60),inset 0 0 0 2px var(--shade-white-60),inset 0 0 0 5px var(--shade-red-18),inset 0 0 0 8px var(--shade-blue-14),inset 14px 18px 26px var(--shade-white-35);rotate:var(--rot,0deg);transition:rotate .5s var(--spring),border-color .3s;pointer-events:none}
 .lens::before{content:"";position:absolute;left:50%;top:100%;width:20px;height:58px;translate:-50% 0;margin-top:2px;border-radius:10px;background:linear-gradient(90deg,var(--color-stroke-dark),var(--color-black) 60%);transform-origin:50% -150%;rotate:-38deg;box-shadow:6px 10px 14px var(--shade-ink-40)}
 .lens::after{content:"";position:absolute;left:14%;top:12%;width:30%;height:18%;border-radius:50%;background:var(--shade-white-55);rotate:-30deg}
 .found .lens{border-color:var(--color-yellow)}

@@ -231,3 +231,37 @@ link a likely scam when URLhaus lists that exact link as spreading malware right
 - Tests: unit 261 (was 223), SSRF 99, e2e 51 (one new test for both blocks), build OK, contrast OK, lint
   23 old warnings. Screenshots at 390 and 1280 px looked right; AccessLint on localhost found nothing in the new
   blocks.
+
+## 2026-12-02: Installable, Android share target, Lighthouse 100 on mobile (D-013)
+
+- Lighthouse 13.6.0, mobile, local production build with the production CSP:
+
+  | Page | Before (Perf / A11y / BP / SEO) | After |
+  |---|---|---|
+  | Home | 78 / 100 / 100 / 91 (layout shift 0.592) | 100 / 100 / 100 / 100 (layout shift 0) |
+  | About | 99 / 100 / 100 / 91 | 100 / 100 / 100 / 100 |
+  | Privacy | 100 / 100 / 100 / 91 | 100 / 100 / 100 / 100 |
+
+  Layout shift measured in Chromium at 320, 390, 412, 768 and 1440 px: 0.000 on every page after the fixes.
+- Installable: Chromium reports no installability errors; the service worker controls the page; no console
+  errors. New e2e tests: the manifest and its icons, and a POST share that is checked and leaves nothing behind.
+- Still open before launch: the owner's real-phone checklist below, and Lighthouse on the live site after this
+  deploys.
+
+### Real-phone checklist (owner, before launch)
+
+Android, Chrome:
+1. Open https://linkeye.vinitrami.co.in. The headline animates and nothing below it jumps.
+2. Paste `Royal Mail: pay the £1.45 fee within 24 hours https://bit.ly/x`, tap Check. The route plays, the
+   verdict shows, "In the message" lists two signs and "What we checked" lists seven rows.
+3. Tap Copy link, then paste somewhere: the address is copied.
+4. QR: tap the QR button and pick a photo of a QR code. It reads on the phone and checks the link.
+5. Chrome menu, Install app (or Add to home screen). The LinkEye icon (blue, white ring, yellow dot) appears.
+6. In Messages, long-press a text with a link, Share, pick LinkEye. LinkEye opens and checks that text.
+7. With LinkEye open, turn on aeroplane mode: a banner says you're offline. (Opening the installed app
+   while offline shows Chrome's own offline page: LinkEye needs the network to check anything.)
+
+iPhone, Safari: steps 1 to 4, then Share, Add to Home Screen (the icon appears; sharing into LinkEye is not
+possible on iPhone, which the FAQ says).
+
+Report anything that looks wrong with a screenshot.
