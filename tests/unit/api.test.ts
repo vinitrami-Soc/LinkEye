@@ -82,6 +82,14 @@ describe('POST /api/inspect', () => {
     expect(body.results[0].level).toBe('safe');
   });
 
+  it('answers 429 with a code only once an address has used its checks', async () => {
+    const limiter = makeLimiter(1);
+    expect((await handleInspect(post(JSON.stringify({ text: 'https://www.gov.uk/' })), deps, limiter)).status).toBe(200);
+    const res = await handleInspect(post(JSON.stringify({ text: 'https://www.gov.uk/' })), deps, limiter);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate' });
+  });
+
   it('sends no-store, nosniff and no CORS headers', async () => {
     const res = await handleInspect(post(JSON.stringify({ text: 'https://www.gov.uk/' })), deps, makeLimiter());
     expect(res.headers.get('cache-control')).toBe('no-store');

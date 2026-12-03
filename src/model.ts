@@ -3,7 +3,7 @@
 
 export type Level = 'safe' | 'careful' | 'scam';
 export type Severity = 'warn' | 'danger';
-export type HopKind = 'start' | 'shortener' | 'tracking' | 'redirect' | 'final';
+export type HopKind = 'start' | 'shortener' | 'redirect' | 'final';
 
 export interface Flag {
   severity: Severity;

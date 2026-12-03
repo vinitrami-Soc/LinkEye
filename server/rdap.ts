@@ -19,14 +19,20 @@ async function readJson(res: Response): Promise<unknown> {
 }
 
 export function makeAgeLookup(fetchImpl: typeof fetch = fetch, now: () => Date = () => new Date()) {
-  let services: { at: number; list: Services } | null = null;
+  // The download itself is kept, so lookups that start together share one; a failed one is not kept.
+  let services: { at: number; list: Promise<Services> } | null = null;
 
-  async function bootstrap(signal: AbortSignal): Promise<Services> {
+  function bootstrap(signal: AbortSignal): Promise<Services> {
     if (services && now().getTime() - services.at < DAY) return services.list;
-    const res = await fetchImpl(BOOTSTRAP, { signal, redirect: 'error' });
-    if (!res.ok) throw new Error(`bootstrap ${res.status}`);
-    const list = ((await readJson(res)) as { services?: Services }).services ?? [];
-    services = { at: now().getTime(), list };
+    const list = fetchImpl(BOOTSTRAP, { signal, redirect: 'error' }).then(async (res) => {
+      if (!res.ok) throw new Error(`bootstrap ${res.status}`);
+      return ((await readJson(res)) as { services?: Services }).services ?? [];
+    });
+    const entry = { at: now().getTime(), list };
+    services = entry;
+    list.catch(() => {
+      if (services === entry) services = null;
+    });
     return list;
   }
 

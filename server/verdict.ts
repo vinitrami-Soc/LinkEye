@@ -7,7 +7,6 @@ import type { FollowResult } from './follow.js';
 const NOTES: Record<HopKind, string> = {
   start: 'Where the link starts.',
   shortener: 'A link shortener. It hides where the link is really going.',
-  tracking: 'A tracking redirect. It records the click, then passes you on.',
   redirect: 'Sent you on to another address.',
   final: 'The page you would land on.',
 };

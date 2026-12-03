@@ -265,3 +265,17 @@ iPhone, Safari: steps 1 to 4, then Share, Add to Home Screen (the icon appears; 
 possible on iPhone, which the FAQ says).
 
 Report anything that looks wrong with a screenshot.
+
+## 2026-12-03: Real phones passed; pre-launch audit
+
+- The owner ran the real-phone checklist above on their phones and reported everything working
+  (2026-12-03). With Lighthouse and the share target already verified live, the three launch conditions
+  are met.
+- Lighthouse on the live site after PR 10 (mobile): about and privacy 100 in all four categories; home 100
+  in two runs of three (one run 97, total blocking time varies with the test machine's CPU). Layout shift 0.
+  A share POST on the live site was answered by the service worker (`fromServiceWorker`), never by Vercel.
+- `ponytail-audit` before launch: healthy, nothing blocking. Fixed here: a test for the rate limiter and
+  for the 429 answer; the RDAP bootstrap list is now downloaded once even when three links are checked at
+  once on a fresh instance (and a failed download is retried); the unused "tracking" stop type is removed.
+  Left as it is, by the owner's choice: 20 checks per address in 10 minutes. Phones behind one shared
+  mobile-network address (carrier-grade NAT) share that allowance.
