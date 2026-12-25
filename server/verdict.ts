@@ -2,7 +2,9 @@
 // every stop. Rules are the table in docs/SPEC.md. "Looks safe" is worded as "No red flags found".
 import type { Check, CheckState, Flag, Hop, HopKind, Level, LinkResult } from '../src/model.js';
 import { BRAND_COUNT, brandCheck, isIpHost, isShortener, openHost, ownSite, passesOn, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from './domain.js';
+import type { Blocks } from './blocklists.js';
 import type { FollowResult } from './follow.js';
+import { nextSteps } from './next.js';
 
 const NOTES: Record<HopKind, string> = {
   start: 'Where the link starts.',
@@ -51,7 +53,12 @@ export interface Lookups {
   startAgeDays?: number | null;
   /** The `href`s of stops that URLhaus lists as spreading malware right now; null when it couldn't be checked. */
   listed?: ReadonlySet<string> | null;
+  /** What the live lists of dangerous websites said about each stop's name; null when they couldn't be asked. */
+  blocks?: ReadonlyMap<string, Blocks> | null;
 }
+
+/** The live lists, in the order they are named to the reader. */
+const LISTS = ['Cloudflare', 'Quad9'];
 
 function host(url: URL): string {
   return url.hostname.replace(/^\[|\]$/g, '');
@@ -116,6 +123,17 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   }
   if (pretend?.hit?.kind === 'lookalike') danger.push(`${pretend.site} is spelled to look like ${pretend.hit.brand}, with letters swapped for look-alikes.`);
 
+  // One list is wrong about 1 honest website in 500 (docs/ACCURACY.md), so each list is one strong sign, not proof.
+  const answers = route.hops.flatMap((h) => {
+    const said = lookups.blocks?.get(h.url.hostname);
+    return said ? [{ site: host(h.url), ...said }] : [];
+  });
+  const blockedBy = LISTS.filter((list) => answers.some((a) => a.by.includes(list)));
+  const asked = LISTS.filter((list) => answers.length > 0 && answers.every((a) => a.asked.includes(list)));
+  for (const list of blockedBy) {
+    strong.push(`${list} blocks ${answers.find((a) => a.by.includes(list))?.site} as dangerous, on a live list of phishing and malware websites.`);
+  }
+
   if (brand?.kind === 'name' || brand?.kind === 'lure') strong.push(`The address contains the name ${brand.brand}, but the website belongs to ${shown}.`);
   if (brand?.kind === 'lure') strong.push('It pairs that name with a word scam addresses add, such as login, refund or delivery.');
   if (brand?.kind === 'typo') strong.push(`${shown} is a slip away from ${brand.brand}’s name.`);
@@ -173,11 +191,13 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
           ? `This link pretends to be ${pretend.hit.brand}. ${ends}`
           : level === 'scam' && brand
             ? `This link uses the name ${brand.brand}, but the website isn’t ${brand.brand}’s. ${ends}`
-            : level === 'scam'
-              ? `This link has strong signs of a scam. ${ends}`
-              : incomplete
-                ? `We couldn’t finish checking this link. ${ends}`
-                : `Something about this link looks off. ${ends}`;
+            : blockedBy.length
+              ? `${blockedBy.length > 1 ? 'Two live lists of dangerous websites block' : 'A live list of dangerous websites blocks'} this link. ${ends}`
+              : level === 'scam'
+                ? `This link has strong signs of a scam. ${ends}`
+                : incomplete
+                  ? `We couldn’t finish checking this link. ${ends}`
+                  : `Something about this link looks off. ${ends}`;
 
   // The "What we checked" list: every check, what it found and where the fact came from (docs/SPEC.md).
   const row = (label: string, result: string, source: string, state: CheckState): Check => ({ label, result, source, state });
@@ -207,6 +227,18 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
     lookups.listed == null
       ? row('Malware list', 'Couldn’t check this time', 'URLhaus (abuse.ch), asked during this check', 'unknown')
       : row('Malware list', malware ? 'On the list as active right now' : 'Not on the list', 'URLhaus (abuse.ch), asked during this check', malware ? 'danger' : 'ok'),
+    row(
+      'Phishing lists',
+      blockedBy.length
+        ? `Blocked by ${blockedBy.join(' and ')}`
+        : asked.length
+          ? `Not blocked by ${asked.join(' or ')}${asked.length < LISTS.length ? `. Couldn’t ask ${LISTS.filter((l) => !asked.includes(l)).join(' or ')}` : ''}`
+          : isIpHost(finalHost) && lookups.blocks
+            ? 'Not asked: a bare number has no name to look up'
+            : 'Couldn’t check this time',
+      'Cloudflare 1.1.1.2 and Quad9, asked during this check',
+      blockedBy.length > 1 ? 'danger' : blockedBy.length ? 'warn' : asked.length ? 'ok' : 'unknown',
+    ),
     pretend?.hit
       ? row('Brand names', `Pretends to be ${pretend.hit.brand}`, 'LinkEye’s brand list', 'danger')
       : brand?.kind === 'name' || brand?.kind === 'lure'
@@ -257,6 +289,7 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
     ageDays,
     registered: lookups.registered ?? null,
     stopped: route.stopped,
+    next: nextSteps(level, pretend?.hit?.brand ?? brand?.brand ?? brandCheck(startHost)?.brand ?? null, incomplete),
     checks,
   };
 }

@@ -42,7 +42,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/readme/result.png" width="100%" alt="A result. The route tunnel shows the last stop: the label royalmail.com tipped over as an outline, and the real website, secure-login.example, on a yellow highlighter, with a red Likely scam stamp. Below, the verdict Likely scam in giant red letters, the summary This link pretends to be Royal Mail, and three counters: 3 stops before the page, 2 days since the website was registered, 1 red flag. The hosts in this picture are made-up .example addresses.">
+  <img src="docs/readme/result.png" width="100%" alt="A result. The route tunnel shows the last stop: the label royalmail.com tipped over as an outline, and the real website, secure-login.example, on a yellow highlighter, with a red Likely scam stamp. Below, the verdict Likely scam in giant red letters, the summary This link pretends to be Royal Mail, a black What to do now panel with four numbered steps, and three counters: 3 stops before the page, 2 days since the website was registered, 1 red flag. The hosts in this picture are made-up .example addresses.">
 </p>
 
 <br>
@@ -55,8 +55,9 @@
 2. **Inspect.** Every stop is checked against facts: what the server answered, who really owns the address
    (the Public Suffix List), when the domain was registered (the registry's RDAP record), whether a brand's
    name or real address is being borrowed, look-alike letters, links hidden inside other links, shorteners,
-   and hosting where anyone can publish.
-3. **Explain.** You get a verdict, the reasons in plain words with the biggest first, every stop on the
+   hosting where anyone can publish, and three live lists of dangerous websites (Cloudflare 1.1.1.2, Quad9 and
+   URLhaus).
+3. **Explain.** You get a verdict, what to do now, the reasons in plain words with the biggest first, every stop on the
    way, and the real website highlighted. "Copy link" is always there; "Open anyway" only for a link with
    no red flags.
 
@@ -64,12 +65,15 @@
 
 | Verdict | When | What to do |
 |---|---|---|
-| **Likely scam** | Proof of a trick (a brand's real address written in front of another website, letters swapped for look-alikes, an `@` trick, a bare IP address, a link into a private network), or two strong signs together, such as a bank's name on a website registered last week | Don't tap it. Delete the message, or forward a scam text to 7726 |
-| **Be careful** | One strong sign or a smaller one: a brand's name inside someone else's address, a brand-new website, hosting where anyone can publish, an ending scams favour, a shortener, an unencrypted page, a site that didn't answer | Don't enter details. Open the company's own app or type its address yourself |
+| **Likely scam** | Proof of a trick (a brand's real address written in front of another website, letters swapped for look-alikes, an `@` trick, a bare IP address, a link into a private network), or two strong signs together, such as a bank's name on a website registered last week, or a website both Cloudflare and Quad9 block | Don't tap it. Delete the message, or forward a scam text to 7726 |
+| **Be careful** | One strong sign or a smaller one: a website one live list blocks, a brand's name inside someone else's address, a brand-new website, hosting where anyone can publish, an ending scams favour, a shortener, an unencrypted page, a site that didn't answer | Don't enter details. Open the company's own app or type its address yourself |
 | **Looks safe** | No red flags found. That is not a promise: new scam sites appear every day | Still never share a password or card details just because a message asked |
 
 The full rule table is in [`docs/SPEC.md`](docs/SPEC.md). [`tests/unit/corpus.test.ts`](tests/unit/corpus.test.ts)
 holds real UK websites that must look safe and scam patterns that must come out as likely scams.
+
+A message with no link works too: LinkEye reads the words for tricks such as "Hi mum, this is my new number" and
+says what to do.
 
 **Measured, not guessed:** on 8,289 real phishing sites the rules had never seen, the address alone earned a warning
 88% of the time. On 6,508 popular `.uk` websites it was wrongly doubted 0.23% of the time. Method and limits:
@@ -98,14 +102,13 @@ follows the [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.o
 - Headers only, 10 hops, 4 s per hop, 8 s per check, 3 links per request, a rate limit, no CORS.
 - The page: a strict Content-Security-Policy, no `innerHTML`, every address shown as text.
 
-All of it is in [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md), with a 17-case SSRF test suite that must pass
+All of it is in [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md), with an 18-case SSRF test suite that must pass
 before any deploy.
 
 ## What it can't see
 
-Redirects made by a page's own scripts, scam sites that show a clean page to bots, and lists of known
-phishing pages (the one list it checks, URLhaus, covers links that spread malware). So LinkEye never says a
-link is safe: it says it found no red flags.
+Redirects made by a page's own scripts, scam sites that show a clean page to bots, and a new scam on an
+ordinary-looking name that no list knows yet. So LinkEye never says a link is safe: it says it found no red flags.
 
 <p align="center">
   <img src="docs/readme/phone.png" width="320" alt="LinkEye on a phone: the same blue page, with the headline over four lines, the magnifier, and the Menu button in the header.">

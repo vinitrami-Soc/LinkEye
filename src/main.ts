@@ -6,7 +6,7 @@ import { initGiant, initHeader, initHeadline, initMagnet, initMarquee, reduce, s
 import { initLoupe } from './loupe';
 import type { InspectResponse } from './model';
 import { readQr } from './qr';
-import { checkedLine, LABEL, type NoticeKind, playRoute, render, renderOthers, renderSigns, routeIdle, showNotice, spin } from './result';
+import { checkedLine, LABEL, type NoticeKind, playRoute, render, renderMessage, renderOthers, renderSigns, routeIdle, showNotice, spin } from './result';
 
 function must<T extends Element>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -114,6 +114,7 @@ async function run(text: string): Promise<void> {
   setBusy(true);
   showNotice(null);
   section.hidden = false;
+  section.classList.remove('no-link');
   title.textContent = 'Checking your link';
   note.textContent = '';
   progress.textContent = 'Following the link, one stop at a time…';
@@ -126,16 +127,12 @@ async function run(text: string): Promise<void> {
   if (!outcome.ok) {
     setBusy(false);
     if (outcome.error === 'no-link') {
-      section.hidden = !current;
-      progress.textContent = '';
-      section.classList.add('is-in');
-      fieldError('We couldn’t find a link in that text. Paste the whole link, or the message it came in.');
+      section.hidden = true;
+      fieldError('We couldn’t find a link in that text, or a scam sign we know. That isn’t a promise: be wary if it asks for money or a code.');
       return;
     }
     if (outcome.error === 'invalid' || outcome.error === 'too-large' || outcome.error === 'type') {
-      section.hidden = !current;
-      progress.textContent = '';
-      section.classList.add('is-in');
+      section.hidden = true;
       fieldError('That text couldn’t be read. Paste just the message, up to 2,000 characters.');
       return;
     }
@@ -147,8 +144,18 @@ async function run(text: string): Promise<void> {
     return;
   }
   current = outcome.data;
-  await show(0);
+  if (current.results.length) await show(0);
+  else showMessage(current);
   setBusy(false);
+}
+
+function showMessage({ signs = [], next, checkedAt }: InspectResponse): void {
+  renderMessage(signs, next);
+  title.textContent = 'Your message';
+  note.textContent = `${checkedLine(checkedAt)} Nothing you pasted was stored.`;
+  progress.textContent = `No link to follow. We found ${signs.length === 1 ? '1 sign' : `${signs.length} signs`} of a scam in the words.`;
+  section.classList.add('no-link', 'is-in');
+  section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
 }
 
 async function show(index: number): Promise<void> {

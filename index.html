@@ -74,23 +74,24 @@
         <div class="head"><h2 id="result-label">Your result</h2><p id="result-note"></p></div>
         <p class="progress" id="progress" role="status" aria-live="polite"></p>
         <div id="result-body">
-          <div class="tunnel-wrap">
+          <div class="tunnel-wrap" data-link>
             <div class="tunnel" id="tunnel" aria-hidden="true">
               <div class="final settled" id="final"><span class="tag" id="final-tag"></span><p class="th"><span class="decoy" id="decoy"></span><span class="real" id="real"></span></p><span class="code" id="final-code"></span><span class="stamp" id="stamp"></span></div>
             </div>
             <button class="btn btn--yellow replay" type="button" id="replay"><span class="roll">Replay the route</span></button>
           </div>
-          <h3 class="big" id="verdict"><span aria-hidden="true" id="big-letters"></span></h3>
+          <h3 class="big" id="verdict" data-link><span aria-hidden="true" id="big-letters"></span></h3>
           <p class="lead" id="lead"></p>
-          <div class="stats" id="stats"></div>
-          <div class="ends"><p class="k">It ends up at</p><p class="addr" id="addr"></p>
+          <div class="next" id="next" hidden><h3>What to do now</h3><ol id="next-list"></ol></div>
+          <div class="stats" id="stats" data-link></div>
+          <div class="ends" data-link><p class="k">It ends up at</p><p class="addr" id="addr"></p>
             <p class="note" id="ends-note"></p>
             <div class="actions"><button class="btn btn--black" type="button" id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span class="roll" id="copy-label">Copy link</span></button><a class="btn btn--line" id="open" href="#" target="_blank" rel="noopener noreferrer" hidden>Open anyway</a><p id="open-note">We don’t open it for you.</p></div></div>
-          <ol class="train" id="train" aria-label="Every stop on the way"></ol>
-          <div class="why" id="why"></div>
-          <div class="signs" id="signs" hidden><h3>In the message</h3><p class="note">Signs that scam texts often use. They don’t change the verdict on the link.</p><ul id="signs-list"></ul></div>
-          <div class="checked" id="checked" hidden><h3>What we checked</h3><ul id="checked-list"></ul></div>
-          <div class="others" id="others" hidden><h3>Other links in your text</h3><ul id="others-list"></ul><p class="note" id="others-more" hidden></p></div>
+          <ol class="train" id="train" data-link aria-label="Every stop on the way"></ol>
+          <div class="why" id="why" data-link></div>
+          <div class="signs" id="signs" hidden><h3>In the message</h3><p class="note">Signs that scam texts often use.<span data-link> They don’t change the verdict on the link.</span></p><ul id="signs-list"></ul></div>
+          <div class="checked" id="checked" data-link hidden><h3>What we checked</h3><ul id="checked-list"></ul></div>
+          <div class="others" id="others" data-link hidden><h3>Other links in your text</h3><ul id="others-list"></ul><p class="note" id="others-more" hidden></p></div>
         </div>
         <div class="notice" id="notice" hidden><h3 id="notice-title"></h3><p id="notice-text"></p><button class="btn btn--black" type="button" id="notice-retry"><span class="roll">Try again</span></button></div>
       </div></section>
@@ -100,7 +101,7 @@
         <p class="how-lead">Three steps, and you never touch the website yourself.</p>
         <div class="words">
           <article class="word-card"><h3>Follow</h3><p>Our server asks the link where it leads, one stop at a time, without loading the page on your phone.</p><ul><li>Up to 10 stops</li><li>Shorteners and tracking links unwrapped</li><li>Private network addresses refused</li></ul></article>
-          <article class="word-card"><h3>Inspect</h3><p>Every stop is checked for the signs scams leave behind.</p><ul><li>Who really owns the website</li><li>How old the website is</li><li>Brand names used as a disguise</li><li>Look-alike letters</li></ul></article>
+          <article class="word-card"><h3>Inspect</h3><p>Every stop is checked for the signs scams leave behind.</p><ul><li>Who really owns the website</li><li>How old the website is</li><li>Brand names used as a disguise</li><li>Look-alike letters</li><li>Live lists of dangerous websites</li></ul></article>
           <article class="word-card"><h3>Explain</h3><p>You get a verdict in plain words, the reasons behind it, and what to do next.</p><ul><li>Looks safe, Be careful or Likely scam</li><li>The real website, highlighted</li><li>Every stop on the way</li></ul></article>
         </div>
       </div></section>
@@ -129,7 +130,7 @@
       <section class="band tapped" id="tapped" aria-labelledby="tapped-title"><div class="wrap">
         <h2 id="tapped-title" class="sec-h">Already tapped a scam link?</h2>
         <div class="tgrid">
-          <article class="tcard"><h3>You entered card or bank details</h3><p>Call your bank now on the number on the back of your card. The sooner you call, the more they can do.</p></article>
+          <article class="tcard"><h3>You entered card or bank details</h3><p>Call your bank now: in the UK dial 159, or use the number on the back of your card. The sooner you call, the more they can do. If you lost money, report it to Report Fraud, or to Police Scotland.</p></article>
           <article class="tcard"><h3>You entered a password</h3><p>Change it on the real website, and anywhere else you use it. Turn on two-step sign-in.</p></article>
           <article class="tcard"><h3>You only opened the page</h3><p>Close it and don’t enter anything. Forward the scam text to 7726, a free UK number that helps networks block it.</p></article>
         </div>
@@ -140,7 +141,8 @@
         <details><summary>Does LinkEye open the link?<i aria-hidden="true"></i></summary><p>No. Our server asks each stop where it leads, without loading the page in your browser. You never touch the website.</p></details>
         <details><summary>Is “Looks safe” a guarantee?<i aria-hidden="true"></i></summary><p>No. It means we found no red flags. New scam sites appear every day, so stay careful with any message that asks for money, passwords or card details.</p></details>
         <details><summary>Can I share a text straight to LinkEye?<i aria-hidden="true"></i></summary><p>On Android, yes. Open LinkEye in Chrome and choose Install app (or Add to home screen) from the menu. Then press Share on a text message and pick LinkEye: it opens and checks the message. On iPhone, copy the message and paste it here; iPhones don’t let websites appear in the share sheet.</p></details>
-        <details><summary>What happens to what I paste?<i aria-hidden="true"></i></summary><p>It is used for the check and then dropped. We don’t store it, log it or send it to analytics. To learn a website’s age we ask its registry, and to check a public list of malware links we ask abuse.ch (URLhaus), about the website name only, never the full link.</p></details>
+        <details><summary>What happens to what I paste?<i aria-hidden="true"></i></summary><p>It is used for the check and then dropped. We don’t store it, log it or send it to analytics. To learn a website’s age we ask its registry. To see if it is known to be dangerous we ask abuse.ch (URLhaus), Cloudflare and Quad9. They get the website’s name only, never the full link.</p></details>
+        <details><summary>What if the message has no link?<i aria-hidden="true"></i></summary><p>Paste it anyway. LinkEye reads the words for tricks scam texts use, such as “Hi mum, this is my new number”, asking you to move your money, or asking for a code. It tells you what it found and what to do now.</p></details>
         <details><summary>Can I check a QR code?<i aria-hidden="true"></i></summary><p>Yes. Pick a screenshot or photo of the code. It is read on your phone, and only the link inside is checked.</p></details>
         <details><summary>Is it free?<i aria-hidden="true"></i></summary><p>Yes. LinkEye is free and open source under the MIT licence.</p></details>
       </div></section>

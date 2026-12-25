@@ -212,7 +212,7 @@ install scripts (none), and installed with `--ignore-scripts`.
 
 | Package | Version | Licence | Why | Notes |
 |---|---|---|---|---|
-| `tldts` (+ `tldts-core`) | 7.5.4 (2026-11-15) | MIT | Public Suffix List: the registrable domain | 7.6.4 was published today; not used until it is two weeks old |
+| `tldts` (+ `tldts-core`) | 7.6.6 (2026-12-06) | MIT | Public Suffix List: the registrable domain | Updated 2026-12-25 for the newer list; 7.6.7 to 7.6.10 are under two weeks old |
 | `vitest` | 5.1.0 (2026-11-02) | MIT | Unit tests and the SSRF suite | Installed with `--legacy-peer-deps` because npm 10.9.9 crashes (`reading 'edgesOut'`) on its optional peers. Its one real peer, `vite`, was already installed. `npm ci` from the lockfile works cleanly |
 | `@biomejs/biome` | 2.6.8 (2026-11-15) | MIT or Apache-2.0 | `npm run lint` | One binary, no plugins |
 
@@ -413,3 +413,25 @@ attacker and an ordinary visitor would use it, then on real lists. Method, numbe
 - **A sixth sign in the message:** being told to reply or copy the link so it works, which turns off the iPhone's
   protection against links from strangers
   ([BleepingComputer](https://www.bleepingcomputer.com/news/security/phishing-texts-trick-apple-imessage-users-into-disabling-protection/)).
+
+## D-015: Live phishing lists, what to do now, and messages without a link
+
+Decided 2026-12-25 with the owner, who chose both services and accepted using them under their public terms.
+
+- **Cloudflare 1.1.1.2 and Quad9** (`server/blocklists.ts`): free public DNS services that refuse names they know for
+  phishing or malware ([Cloudflare](https://developers.cloudflare.com/1.1.1.1/setup/),
+  [Quad9](https://quad9.net/service/threat-blocking/)). No account, key or cost. LinkEye had no phishing list before.
+  Terms: [Cloudflare 1.1.1.1](https://developers.cloudflare.com/1.1.1.1/terms-of-use/). They get host names only.
+- **Measured first** (`docs/ACCURACY.md`): Cloudflare knew 77% of live phishing up to 2 days old, Quad9 14%, either 84%.
+  Together they were wrong about 2 of 1,094 honest sites. Quad9 adds most on sites Cloudflare doesn't host (61% to 77%).
+- **One strong sign each**, so one list means "Be careful" and both mean "Likely scam".
+- **No new dependency.** Quad9 speaks only HTTP/2, which Node has built in.
+- **What to do now** (`server/next.ts`). Sources: 7726 ([NCSC](https://www.ncsc.gov.uk/collection/phishing-scams/what-to-do)),
+  159 ([Stop Scams UK](https://stopscamsuk.org.uk/campaign/get-help-now/)), Report Fraud, the new name of Action Fraud
+  ([Which?](https://www.which.co.uk/consumer-rights/advice/how-to-report-a-scam-aG3sH5L8tjeP)).
+- **Three message signs, and an answer without a link:** family on a new number
+  ([Which?](https://www.which.co.uk/news/article/notorious-hi-mum-and-dad-scam-spreads-from-whatsapp-to-text-message-an7N34c0gVbP)),
+  moving money to a "safe" account and sharing a code
+  ([Santander](https://www.santander.co.uk/personal/support/fraud-and-security/our-top-security-tips)). No verdict is given.
+- **Offered and not chosen:** a shorter result on phones, a page about current scams, dark mode.
+- **Package dates:** `tldts` 7.6.6 is the newest over two weeks old. The other updates change nothing a visitor sees.

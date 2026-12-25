@@ -7,6 +7,7 @@ const deps: Deps = {
   fetcher: async (url) => (url.hostname === 'bit.ly' ? { status: 301, location: 'https://www.wikipedia.org/' } : { status: 200, location: null }),
   age: async () => ({ days: 9000, date: '2002-02-28' }),
   listed: async () => new Set(),
+  blocked: async () => new Map(),
   maxHops: 10,
   hopMs: 500,
   totalMs: 2000,
@@ -139,6 +140,34 @@ describe('POST /api/inspect', () => {
     const res = await handleInspect(post(JSON.stringify({ text: 'https://www.gov.uk/' })), deps, limiter);
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: 'rate' });
+  });
+
+  it('reads a scam message that has no link, and claims no verdict', async () => {
+    const res = await handleInspect(post(JSON.stringify({ text: 'Hi mum, my phone broke, this is my new number. Text me on WhatsApp' })), deps, makeLimiter());
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.results).toEqual([]);
+    expect(body.signs).toHaveLength(1);
+    expect(body.next).toEqual([
+      'Don’t reply, and don’t call a number from the message.',
+      'Call the person or company on a number you already have.',
+      'Forward a scam text to 7726. It’s free in the UK, and helps phone networks block the sender. Then delete it.',
+      'Already sent money or a code? Call your bank now: dial 159, or the number on your card.',
+    ]);
+    const plain = await handleInspect(post(JSON.stringify({ text: 'See you at 6 then' })), deps, makeLimiter());
+    expect(plain.status).toBe(400);
+    expect(await plain.json()).toEqual({ error: 'no-link' });
+  });
+
+  it('asks the live lists for the name of every stop, never a private one, and survives their failure', async () => {
+    const asked: string[] = [];
+    const spy: Deps = { ...deps, blocked: async (hosts) => { asked.push(...hosts); return new Map(hosts.map((h) => [h, { by: h === 'www.wikipedia.org' ? ['Cloudflare', 'Quad9'] : [], asked: ['Cloudflare', 'Quad9'] }])); } };
+    const body = await (await handleInspect(post(JSON.stringify({ text: 'https://bit.ly/x and http://10.0.0.1/' })), spy, makeLimiter())).json();
+    expect(asked).toEqual(['bit.ly', 'www.wikipedia.org']);
+    expect(body.results.every((r: { level: string }) => r.level === 'scam')).toBe(true);
+    const down: Deps = { ...deps, blocked: async () => { throw new Error('down'); } };
+    const ok = await (await handleInspect(post(JSON.stringify({ text: 'https://www.gov.uk/' })), down, makeLimiter())).json();
+    expect(ok.results[0].level).toBe('safe');
   });
 
   it('sends no-store, nosniff and no CORS headers', async () => {

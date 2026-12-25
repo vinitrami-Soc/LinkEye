@@ -304,3 +304,19 @@ sitemap, no structured data, About and Privacy without a link preview, no 404 pa
 - Reviewing the new rules as an attacker found two holes before release (a real address added to a scam link; a scam that
   bounces checkers to the real site). Both closed, each with tests.
 - Checks: unit 349, SSRF 101, e2e 53, contrast and build pass; lint has the 23 old warnings. Worst-case parsing 3 ms.
+
+## 2026-12-25: Live phishing lists, what to do now, messages without a link (D-015)
+
+- The accuracy PR (#13) is live. Re-checked there: 5 of 6 wrapped scam links are now "Likely scam". Facebook still came
+  back "Looks safe", because it sends a server without a login to its own login page. Fixed here, with the recorded
+  answer as a test. `delfi.ee`, `halifax-intermediaries.co.uk` and `royalmail.com` look safe; a dead `is.gd` link says
+  be careful.
+- Every stop is checked against Cloudflare 1.1.1.2 and Quad9 during the check. On 187 live phishing sites up to 2 days
+  old, "Likely scam" went from 4.3% to 73.3% and any warning from 82.9% to 96.8%; 2 of 1,094 honest sites got a
+  "Be careful". Limits of that number are in `docs/ACCURACY.md`.
+- "What to do now" under every verdict; a message with no link gets its signs and steps instead of an error; three new
+  message signs. `tldts` 7.6.6 for the newer Public Suffix List: the accuracy numbers did not move.
+- Review found two more faults, both fixed with tests: an empty result after a message then plain text, and "couldn't
+  check" said of a bare number that has no name to ask about.
+- Checks: unit 371, SSRF 101, e2e 60, contrast and build pass; lint has the 23 old warnings.
+- Not checked yet: Quad9 from Vercel itself. Here it ran through this container's proxy, in 0.7 s.

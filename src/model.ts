@@ -65,12 +65,15 @@ export interface LinkResult {
   checks?: Check[];
   /** Why following stopped early, if it did. */
   stopped?: StopReason | null;
+  /** What to do now, most urgent first, in plain sentences. Set by the server. */
+  next?: string[];
 }
 
 export type StopReason = 'timeout' | 'blocked' | 'port' | 'unreachable' | 'too-many-hops' | 'tls' | 'scheme';
 
 /** The body of a successful POST /api/inspect. */
 export interface InspectResponse {
+  /** Empty when the text has no link but does have signs of a scam: then `signs` and `next` say it all. */
   results: LinkResult[];
   /** Links found beyond the ones checked. */
   more: number;
@@ -78,6 +81,8 @@ export interface InspectResponse {
   checkedAt?: string;
   /** Signs in the message itself that scam texts often use, in plain sentences. They never change a verdict. */
   signs?: string[];
+  /** What to do now about a message that has no link. A link's own steps are in its result. */
+  next?: string[];
 }
 
 export type ApiError = 'invalid' | 'no-link' | 'method' | 'too-large' | 'type' | 'rate' | 'server';

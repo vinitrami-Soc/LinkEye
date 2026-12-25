@@ -79,6 +79,7 @@ export function render(result: LinkResult): void {
     }),
   );
   $('#lead').textContent = result.summary;
+  renderNext(result.next);
 
   // Counters
   const red = result.reasons.filter((r) => r.severity === 'danger').length;
@@ -151,6 +152,18 @@ export function render(result: LinkResult): void {
       h('li', { class: `ck ck--${c.state}` }, h('p', { class: 'ck-k' }, c.label), h('p', { class: 'ck-v' }, c.result), h('p', { class: 'ck-s' }, h('b', {}, STATE[c.state]), ` · ${c.source}`)),
     ),
   );
+}
+
+function renderNext(steps: string[] = []): void {
+  $<HTMLElement>('#next').hidden = steps.length === 0;
+  $('#next-list').replaceChildren(...steps.map((s) => h('li', {}, s)));
+}
+
+/** A message with no link in it, but with signs of a scam. No verdict: there is no website to judge. */
+export function renderMessage(signs: string[], next: string[] = []): void {
+  $('#lead').textContent = 'There’s no link in this message, but it does what scam texts often do. Honest messages can use the same words, so check with the person or company before you act.';
+  renderNext(next);
+  renderSigns(signs);
 }
 
 /** Signs in the message itself (the whole text, whichever link is shown). */

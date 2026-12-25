@@ -234,12 +234,14 @@ describe('what we checked', () => {
     const r = buildResult(new URL('https://linkeye.vinitrami.co.in/'), route([hop('https://linkeye.vinitrami.co.in/', 200)]), 42, {
       registered: '2026-10-20',
       listed: new Set(),
+      blocks: new Map([['linkeye.vinitrami.co.in', { by: [], asked: ['Cloudflare', 'Quad9'] }]]),
     });
     expect(r.registered).toBe('2026-10-20');
     expect(r.checks).toEqual([
       { label: 'Real website', result: 'vinitrami.co.in', source: 'Public Suffix List', state: 'info' },
       { label: 'Registered', result: '20 October 2026, 42 days ago', source: 'The registry’s record (RDAP)', state: 'info' },
       { label: 'Malware list', result: 'Not on the list', source: 'URLhaus (abuse.ch), asked during this check', state: 'ok' },
+      { label: 'Phishing lists', result: 'Not blocked by Cloudflare or Quad9', source: 'Cloudflare 1.1.1.2 and Quad9, asked during this check', state: 'ok' },
       { label: 'Brand names', result: 'No borrowed name or look-alike of the 50 brands we watch', source: 'LinkEye’s brand list', state: 'ok' },
       { label: 'Address', result: 'No hidden @, bare number, mixed alphabets or scam-text ending', source: 'How the address is written', state: 'ok' },
       { label: 'Route', result: '1 stop, no link shortener', source: 'Followed by LinkEye, one stop at a time', state: 'ok' },
@@ -319,5 +321,75 @@ describe('what we checked', () => {
     const ip = buildResult(new URL('https://pay-124-198-132-135.example/'), route([hop('https://pay-124-198-132-135.example/', 200)]), 3000);
     expect(ip.level).toBe('careful');
     expect(state(ip, 'Address')).toMatchObject({ state: 'warn' });
+  });
+});
+
+describe('live phishing lists', () => {
+  const both = ['Cloudflare', 'Quad9'];
+  const check = (host: string, by: string[], age: number | null, asked = both) =>
+    buildResult(new URL(`https://${host}/`), route([hop(`https://${host}/`, 200)]), age, { listed: new Set(), blocks: new Map([[host, { by, asked }]]) });
+  const row = (r: ReturnType<typeof buildResult>) => r.checks?.find((c) => c.label === 'Phishing lists');
+
+  it('one list alone is a reason to be careful: about 1 honest website in 500 is on one by mistake', () => {
+    const r = check('kitchen-shop.example', ['Cloudflare'], 6000);
+    expect(r.level).toBe('careful');
+    expect(r.reasons.map((x) => x.text)).toEqual(['Cloudflare blocks kitchen-shop.example as dangerous, on a live list of phishing and malware websites.']);
+    expect(r.summary).toBe('A live list of dangerous websites blocks this link. It ends up on kitchen-shop.example.');
+    expect(row(r)).toMatchObject({ result: 'Blocked by Cloudflare', state: 'warn' });
+  });
+
+  it('two lists, or one list and another strong sign, make a likely scam', () => {
+    const two = check('quiet-garden.example', both, 6000);
+    expect(two.level).toBe('scam');
+    expect(row(two)).toMatchObject({ result: 'Blocked by Cloudflare and Quad9', state: 'danger' });
+    expect(check('quiet-garden.pages.dev', ['Cloudflare'], null).level).toBe('scam');
+    expect(check('quiet-garden.example', ['Quad9'], 4).level).toBe('scam');
+  });
+
+  it('a blocked stop on the way counts, and is named', () => {
+    const r = buildResult(new URL('https://bad.example/x'), route([hop('https://bad.example/x', 302), hop('https://www.bbc.co.uk/', 200)]), 9000, {
+      listed: new Set(),
+      blocks: new Map([['bad.example', { by: both, asked: both }], ['www.bbc.co.uk', { by: [], asked: both }]]),
+    });
+    expect(r.level).toBe('scam');
+    expect(r.reasons[0]?.text).toContain('Cloudflare blocks bad.example');
+  });
+
+  it('says which list could not be asked', () => {
+    expect(row(check('shop.example', [], 6000, ['Quad9']))).toMatchObject({ result: 'Not blocked by Quad9. Couldn’t ask Cloudflare', state: 'ok' });
+    expect(row(check('shop.example', [], 6000, []))).toMatchObject({ result: 'Couldn’t check this time', state: 'unknown' });
+    const number = buildResult(new URL('http://93.184.215.14/'), route([hop('http://93.184.215.14/', 200)]), null, { listed: new Set(), blocks: new Map() });
+    expect(row(number)).toMatchObject({ result: 'Not asked: a bare number has no name to look up', state: 'unknown' });
+  });
+});
+
+describe('what to do now', () => {
+  const next = (link: string, hops: ReturnType<typeof hop>[], age: number | null, stopped: FollowResult['stopped'] = null) => buildResult(new URL(link), route(hops, stopped), age, { listed: new Set() }).next;
+
+  it('a scam: don’t open it, reach the real company, report it, and call the bank if it is too late', () => {
+    expect(next('https://royalmail.com.secure-login.example/', [hop('https://royalmail.com.secure-login.example/', 200)], 2)).toEqual([
+      'Don’t open it, and don’t reply.',
+      'Expecting something from Royal Mail? Use its app if you have it, or type royalmail.com yourself.',
+      'Forward a scam text to 7726. It’s free in the UK, and helps phone networks block the sender. Then delete it.',
+      'Already typed in card or bank details? Call your bank now: dial 159, or the number on your card.',
+    ]);
+  });
+
+  it('names the address a person should type, for every brand', () => {
+    expect(next('https://hmrc-refund.example/', [hop('https://hmrc-refund.example/', 200)], 2)?.[1]).toBe('Expecting something from HMRC? Use its app if you have it, or type gov.uk yourself.');
+    expect(next('https://facebooklogin.example/', [hop('https://facebooklogin.example/', 200)], 2)?.[1]).toBe('Expecting something from Facebook? Use its app if you have it, or type facebook.com yourself.');
+    expect(next('https://pay-fee.top/', [hop('https://pay-fee.top/', 200)], 3)?.[1]).toBe('Expecting something from this company? Use its app if you have it, or type its address yourself.');
+  });
+
+  it('be careful, and looks safe, get their own steps', () => {
+    expect(next('https://slow.example/', [hop('https://slow.example/', null)], null, 'timeout')).toEqual([
+      'Don’t type a password, a card number or a code on this website.',
+      'Expecting something from this company? Use its app if you have it, or type its address yourself.',
+      'Try the check again in a few minutes: the website may only have been busy.',
+    ]);
+    expect(next('https://www.royalmail.com/', [hop('https://www.royalmail.com/', 200)], 11000)).toEqual([
+      'Ask yourself if you were expecting this message.',
+      'Stop if the page asks for a password, a card number or a code you didn’t expect.',
+    ]);
   });
 });

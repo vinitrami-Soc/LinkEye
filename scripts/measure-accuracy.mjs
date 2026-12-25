@@ -14,7 +14,7 @@ const vite = await createServer({ root, configFile: false, logLevel: 'error', ap
 const { inspectText, NoLinkError } = await vite.ssrLoadModule('/server/inspect.ts');
 
 // The real engine on a pretend network: every page answers 200, and nothing is known about age or malware.
-const deps = { fetcher: async () => ({ status: 200, location: null }), age: async () => null, listed: async () => new Set(), maxHops: 10, hopMs: 600_000, totalMs: 600_000 };
+const deps = { fetcher: async () => ({ status: 200, location: null }), age: async () => null, listed: async () => new Set(), blocked: async () => new Map(), maxHops: 10, hopMs: 600_000, totalMs: 600_000 };
 
 async function level(href) {
   try {

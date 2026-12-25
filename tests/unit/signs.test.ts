@@ -31,6 +31,32 @@ describe('signs in the message itself', () => {
     expect(messageSigns('Reply 1 for more information.')).toEqual([]);
   });
 
+  it('family on a new number, money to move, and a code to share', () => {
+    expect(messageSigns('Hi mum, I dropped my phone down the toilet, this is my new number. Can you text me on WhatsApp?')).toEqual([
+      'It says it’s family on a new number: “Hi mum, I dropped my phone”. Call them on the number you already have before you answer.',
+    ]);
+    expect(messageSigns('This is the fraud team at your bank. Your money is at risk, please transfer your savings to a safe account.')).toEqual([
+      'It asks you to move money: “transfer your savings”. When someone says your money isn’t safe and must be moved, it is always a scam.',
+    ]);
+    expect(messageSigns('Sent you a code by mistake, can you send me the 6-digit code please')).toEqual([
+      'It asks for a code: “send me the 6-digit code”. A one-time code opens your account, so never share it, even with your bank.',
+    ]);
+  });
+
+  it('reads across short sentences, and knows an ask from a warning', () => {
+    expect(messageSigns('Hey Mum. I dropped my phone in the sink. This is my new number')).toHaveLength(1);
+    expect(messageSigns('We will never ask you to send us your code.')).toEqual([]);
+    expect(messageSigns('WhatsApp: forward me your verification code')).toHaveLength(1);
+  });
+
+  it('honest messages that use the same words have no signs', () => {
+    for (const m of [
+      'Hi Mum, I got a new phone case, see you Sunday', 'Hi Mum I lost my phone charger again', 'Your code is 482913. Never share your code with anyone.',
+      'Don’t share the code with anyone, not even us.', 'You can transfer money between accounts in the app', 'Mum here is the recipe',
+      'Hi Dad, new number plate looks great', 'Move your money to an account paying 4.5% interest', 'Can you send me your postcode',
+    ]) expect(messageSigns(m), m).toEqual([]);
+  });
+
   it('an ordinary message has no signs', () => {
     expect(messageSigns('Hi Mum, the parcel arrived today. Tracking: https://www.royalmail.com/track-your-item')).toEqual([]);
     expect(messageSigns('Your Tesco order will arrive today between 2pm and 4pm.')).toEqual([]);

@@ -19,7 +19,8 @@ Thanks for helping. LinkEye is small on purpose: one static site and one Vercel 
 npm run typecheck && npm run lint && npm test && npm run contrast && npm run build && npm run test:e2e
 ```
 
-5. Never paste a live scam or malware link into an issue, a test or a commit. Use `.example` addresses.
+5. Never paste a live scam or malware link into an issue, a test or a commit. Use `.example` addresses. A
+   test of free hosting needs a real shared domain: use an invented name on it (`quiet-garden.pages.dev`).
 
 ## Code of conduct
 

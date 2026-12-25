@@ -37,6 +37,7 @@
       <h2>The website name</h2>
       <p>To find out how old a website is, the server asks the registry for that ending (a public service called RDAP) about the domain name only, never the whole link.</p>
       <p>To see whether a link is on URLhaus, a public list of links that spread malware run by abuse.ch, the server sends abuse.ch the name of each website on the route, never the whole link. abuse.ch answers with the known bad links on that website, and the server compares them with yours itself.</p>
+      <p>To see whether a website is on a live list of dangerous websites, the server asks two public services that block them, Cloudflare (1.1.1.2) and Quad9 (9.9.9.9), about the name of each website on the route, never the whole link. They see LinkEye’s server asking, not you. If a message has no link, none of these services is asked anything.</p>
       <h2>A message shared from another app</h2>
       <p>On Android, once LinkEye is on your home screen, you can share a text message to it. The message is handed over inside your phone, kept there only until the page reads it, then deleted and checked like pasted text. It is never put in a web address.</p>
       <h2>A QR code picture</h2>

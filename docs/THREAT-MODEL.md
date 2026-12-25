@@ -68,6 +68,9 @@ Rules:
 - The URLhaus lookup sends abuse.ch only the host name of each stop, never the link, and never a stop that
   points into a private network or isn't a web address. The exact link is matched on our server. The key
   lives only in Vercel's `URLHAUS_AUTH_KEY`; it is never logged or returned. The privacy page says so.
+- The live-list lookups send Cloudflare (1.1.1.2) and Quad9 only the host name of each stop, never the link, a
+  bare number or a stop in a private network. Both hosts are fixed in the code and the name goes in as encoded
+  data, so a visitor can't steer the request. The privacy page says so.
 - The message-signs check reads the pasted text in memory on our server and keeps nothing; it calls no
   other service.
 - QR images are decoded in the browser and never uploaded.

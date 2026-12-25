@@ -1,6 +1,7 @@
 // Follows a link one hop at a time. Redirects are never automatic: every Location is parsed again and goes
 // back through checkUrl, and the connection itself goes through guardedLookup (THREAT-MODEL T1, T2).
 import type { StopReason } from '../src/model.js';
+import { passesOn, registrable } from './domain.js';
 import { BlockedError, checkUrl } from './guard.js';
 import { hiddenLink } from './hidden.js';
 import type { Fetcher, HopAnswer } from './request.js';
@@ -9,7 +10,7 @@ export interface RawHop {
   url: URL;
   /** HTTP status, or null when the hop was refused or did not answer. */
   status: number | null;
-  /** The page did not redirect, but its address carries another link, which is the next hop. */
+  /** The page did not send us to another website, but its address carries another link, which is the next hop. */
   hides?: boolean;
 }
 
@@ -45,6 +46,10 @@ function classify(err: unknown, signal: AbortSignal): StopReason {
   return 'unreachable';
 }
 
+function staysOn(url: URL, location: string): boolean {
+  return URL.canParse(location, url.href) && registrable(new URL(location, url).hostname) === registrable(url.hostname);
+}
+
 export async function follow(start: URL, opts: FollowOptions): Promise<FollowResult> {
   const hops: RawHop[] = [];
   let url = withoutCredentials(start);
@@ -68,17 +73,20 @@ export async function follow(start: URL, opts: FollowOptions): Promise<FollowRes
       hops.push({ url, status: null });
       return { hops, stopped: classify(err, hopSignal) };
     }
-    if (!REDIRECTS.has(answer.status) || !answer.location) {
-      const inner = hiddenLink(url);
-      hops.push(inner ? { url, status: answer.status, hides: true } : { url, status: answer.status });
-      if (!inner) return { hops, stopped: null };
+    const moves = REDIRECTS.has(answer.status) && answer.location ? answer.location : null;
+    // A well-known redirect page may send a checker round its own website (Facebook, to its login page) instead of
+    // on to the link it carries, so staying on that website counts as not moving.
+    const inner = !moves || (passesOn(url.hostname) && staysOn(url, moves)) ? hiddenLink(url) : null;
+    if (inner) {
+      hops.push({ url, status: answer.status, hides: true });
       url = withoutCredentials(inner);
       continue;
     }
     hops.push({ url, status: answer.status });
+    if (!moves) return { hops, stopped: null };
     let next: URL;
     try {
-      next = new URL(answer.location, url);
+      next = new URL(moves, url);
     } catch {
       return { hops, stopped: 'unreachable' };
     }

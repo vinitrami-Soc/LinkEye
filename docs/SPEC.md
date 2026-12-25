@@ -13,8 +13,10 @@ Phase 1. Written 2026-11-30. The final design is the Kinetic Type prototype (ver
 4. The page shows, per link: a verdict, the reasons, every stop, the real website highlighted, and what to
    do next.
 
-One threat feed: URLhaus, for links that spread malware (`docs/DECISIONS.md` D-011). Not in v1: lists of
-phishing pages, redirects made by page scripts or
+A message with no link is read for scam signs only (below).
+
+Live threat data: URLhaus, for links that spread malware (`docs/DECISIONS.md` D-011), and Cloudflare 1.1.1.2 and
+Quad9, for websites known for phishing or malware (D-015). Not in v1: redirects made by page scripts or
 `<meta refresh>` (only HTTP redirects are followed), accounts, history, browser extensions.
 
 ## API
@@ -38,13 +40,14 @@ Success, `200`:
 `results` holds up to 3 links in the order found, the worst verdict first. `more` counts the links found
 beyond those 3. `checkedAt` is when the server ran the check; the page shows it in the visitor's own time
 ("Checked live at 13:08 on 1 December 2026"). `signs` lists signs in the message itself (below).
+A text with no link but with signs answers `200` with `results: []`, its `signs`, and `next`, what to do now.
 
 Errors (JSON body `{ "error": code }`, never echoing the input):
 
 | Status | `error` | When |
 |---|---|---|
 | 400 | `invalid` | Body is not JSON, `text` missing, empty or too long |
-| 400 | `no-link` | No link found in the text |
+| 400 | `no-link` | No link found in the text, and no scam sign in its words |
 | 405 | `method` | Anything but `POST` |
 | 413 | `too-large` | Body over 4 KB |
 | 415 | `type` | `Content-Type` is not `application/json` |
@@ -72,6 +75,7 @@ The shapes are the ones in `src/model.ts`, shared by the server and the page:
 | `checks` | "What we checked": each `{ label, result, source, state }`, `state` one of `ok`, `info` (a fact, not a judgement), `warn`, `danger`, `unknown` (the check couldn't run) |
 | `stopped` | Why following stopped early, if it did: `timeout`, `blocked`, `unreachable`, `too-many-hops`, `tls`, `scheme` |
 | `partial` | True when some checks could not run |
+| `next` | "What to do now": 2 to 4 plain steps, most urgent first (`server/next.ts`) |
 
 ## Following a link
 
@@ -81,7 +85,8 @@ The shapes are the ones in `src/model.ts`, shared by the server and the page:
 - Request: `HEAD` first; if the server answers with any error (`400` or above), one `GET` whose body is
   never read (the socket closes once the headers arrive). Many sites refuse `HEAD` from bots. No cookies, no `Referer`, an honest user agent:
   `LinkEyeBot/1.0 (+https://linkeye.vinitrami.co.in/about/)`.
-- A page that doesn't redirect but carries another website's address inside its own (`google.com/url?q=…`,
+- A page that doesn't redirect (or a well-known redirect page that only sends us round its own website, as Facebook
+  does without a login) but carries another website's address inside its own (`google.com/url?q=…`,
   `google.com/amp/s/…`, `l.facebook.com/l.php?u=…`, Outlook Safe Links, Bing's base64, any `?url=…`) is a stop of
   kind `hides`, and the hidden link is the next stop (`server/hidden.ts`). It passes every rule above and counts
   towards the 10 hops. Searches, share buttons and sign-in returns are left alone.
@@ -119,6 +124,7 @@ you were sent counts even when the route ends somewhere harmless.
 | A brand's name inside someone else's address (`royalmail.zendesk.com`) | strong | "The address contains the name Royal Mail, but the website belongs to zendesk.com." |
 | The same with a word scams add (`evri-redelivery.com`, `facebooklogin.…`, `mydpd.…`) | a second strong sign | "It pairs that name with a word scam addresses add, such as login, refund or delivery." |
 | One slip from a brand name of 7 letters or more: a letter changed, swapped, missing or added (`barclaya`, `whastapp`) | strong | "barclaya.co.uk is a slip away from Barclays’s name." |
+| Cloudflare 1.1.1.2 or Quad9 refuses to look up a stop's name, right now | strong, one for each service | "Cloudflare blocks evri-redelivery.example as dangerous, on a live list of phishing and malware websites." |
 | Registered less than 30 days ago | strong | "The website was registered 2 days ago. Scam websites are usually brand new." |
 | On hosting where anyone can publish (`OPEN_HOSTS` in `server/brands.ts`: `pages.dev`, `github.io`, …) | strong | "This website is on pages.dev, where anyone can put up a page in minutes, so its age can’t be checked." |
 | A computer's number or factory name as the address (`…-124-198-132-135.sslip.io`, `vmi3863863.…`) | strong | "The address is a computer’s number or factory name, not a name a real company would use." |
@@ -147,12 +153,24 @@ Mail’s own website"). Never for a domain where anyone can publish (Facebook, S
 changes the verdict.
 
 What these checks cannot see: redirects made by page scripts or `<meta refresh>`, sites that show a clean
-page to bots and a scam to phones, lists of phishing pages (URLhaus covers only malware links), a new scam on an ordinary-looking name, and an older
-URLhaus entry on a very busy host (its host answer holds the 100 newest links). The page and the About page
-say so.
+page to bots and a scam to phones, a new scam on an ordinary-looking name that no list knows yet, and an older
+URLhaus entry on a very busy host (its host answer holds the 100 newest links). The About page says so.
 
 URLhaus is asked about each stop's host name, never the link, and only when `URLHAUS_AUTH_KEY` is set. If it
 fails or is slow, the rest of the check stands and no URLhaus reason is given.
+
+Cloudflare 1.1.1.2 and Quad9 are asked for the address of each stop's host name (`server/blocklists.ts`), never
+the link, a bare number or a private stop. Cloudflare marks a refusal with the DNS error code 16, "Censored"
+(RFC 8914); Quad9 answers "no such name" without the authority and the recursion bit that a real "no such name"
+carries. One service alone was wrong about 2 of 1,094 honest websites, so each is one strong sign, never proof. A
+service that fails or takes over 2.5 s is named in the "Phishing lists" row, and the rest of the check stands.
+
+### What to do now
+
+Every result has its own steps, under the verdict. A likely scam: don't open it or reply; how to reach the real
+company (its own address from `server/brands.ts` when the link borrows a watched name); forward the text to 7726;
+and call the bank on 159 if details were already typed in. The words are in `server/next.ts` and their sources in
+D-015. No step holds a link.
 
 ### What we checked
 
@@ -165,6 +183,7 @@ instead of passing quietly.
 | Real website | Public Suffix List | `info` (with the hosting platform when there is one) |
 | Registered | The registry's record (RDAP) | under 30 days `warn`; 30 to 180 days `info`; older `ok`; open hosting `warn`; unknown, or a shared domain with no public record, `unknown` |
 | Malware list | URLhaus, asked during this check | listed `danger`; not listed `ok`; couldn't ask (no key, failure, slow) `unknown` |
+| Phishing lists | Cloudflare 1.1.1.2 and Quad9, asked during this check | both block it `danger`; one `warn`; none `ok`, naming any that couldn't be asked; neither could be asked `unknown` |
 | Brand names | LinkEye's brand list | decoy or look-alike `danger`; name or slip `warn`; else `ok`, naming the brand when it is its own website |
 | Address | How the address is written | `@` trick or bare number `danger`; other alphabets or a scam-text ending `warn` |
 | Route | Followed by LinkEye | private network or non-web `danger`; shortener, more than 3 stops or stopped early `warn`; a hidden link, or a refusal (401, 403, 429, 503) that hides whether people are sent on, `info` |
@@ -172,13 +191,16 @@ instead of passing quietly.
 
 ### Signs in the message
 
-When the pasted text is a whole message, its words (with the links taken out) are read for six tricks found in
-UK scam texts: it rushes you ("within 24 hours", "final notice"), asks for a small payment (under 100 in a
-currency, next to a word like fee, toll or unpaid), threatens ("suspended", "returned to sender"), asks you to
-confirm or update details, tells you how to switch the link back on ("reply Y, then reopen the text"), or offers
-money you didn't expect ("tax rebate", "claim your reward"). Each found kind is one plain sentence quoting the
-words. They are shown under "In the message" and never change a link's verdict: an honest company's text can use
-the same words. The text is read in memory and dropped, like the rest.
+When the pasted text is a whole message, its words (with the links taken out) are read for nine tricks found in
+UK scam texts: it says it's family on a new number ("Hi mum…"), tells you to move your money because it isn't
+safe, asks you to send a code, rushes you ("within 24 hours", "final notice"), asks for a small payment (under
+100 in a currency, next to a word like fee, toll or unpaid), threatens ("suspended", "returned to sender"), asks
+you to confirm or update details, tells you how to switch the link back on ("reply Y, then reopen the text"), or
+offers money you didn't expect ("tax rebate", "claim your reward"). Each found kind is one plain sentence
+quoting the words. They are shown under "In the message" and never change a link's verdict: an honest company's
+text can use the same words. The text is read in memory and dropped, like the rest. With no link in the text,
+the signs and what to do are the whole answer: no verdict is given, and the page says honest messages can use
+the same words.
 
 ## Limits and abuse
 

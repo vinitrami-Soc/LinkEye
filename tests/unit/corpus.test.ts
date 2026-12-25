@@ -44,7 +44,7 @@ describe('honest websites a few months old look safe', () => {
   });
 });
 
-// The engine's own follow() with a fake network: every wrapper answers 200 with its notice page, as the real ones do.
+// The engine's own follow() with a fake network: every wrapper answers 200 with its notice page, as most real ones do.
 describe('a scam link wrapped in a well-known website is still a likely scam', () => {
   const inner = encodeURIComponent('https://royalmail.com.secure-login.example/pay');
   it.each([
@@ -64,6 +64,27 @@ describe('a scam link wrapped in a well-known website is still a likely scam', (
     expect(r.hops[0]?.kind).toBe('hides');
     expect(r.reasons.map((x) => x.text).join(' ')).toContain('hidden inside');
     expect(r.checks?.find((c) => c.label === 'Route')?.result).toMatch(/^2 stops, one hidden inside a link to (google|facebook|youtube|outlook|linkedin)\.com$/);
+  });
+
+  // Recorded live on 2026-12-25: without a login, these send a checker round their own website, and the link is lost.
+  it.each([
+    [`https://l.facebook.com/l.php?u=${inner}`, 'https://www.facebook.com/login/?next=x'],
+    [`https://l.instagram.com/?u=${inner}`, 'https://www.instagram.com/'],
+  ])('%s, sent on to its own login page', async (href, login) => {
+    const start = new URL(href);
+    const fetcher = async (url: URL) => (url.href === start.href ? { status: 302, location: login } : { status: 200, location: null });
+    const route = await follow(start, { fetcher, maxHops: 10, hopMs: 500, signal: AbortSignal.timeout(2000) });
+    expect(route.hops.map((h) => [h.url.hostname, h.status, h.hides ?? false])).toEqual([[start.hostname, 302, true], ['royalmail.com.secure-login.example', 200, false]]);
+    expect(buildResult(start, route, null, { listed: new Set() }).level).toBe('scam');
+  });
+
+  it('a redirect that really leaves is followed as it is, and an ordinary website may move people round itself', async () => {
+    const chain = async (from: string, to: string) => {
+      const fetcher = async (url: URL) => (url.href === from ? { status: 302, location: to } : { status: 200, location: null });
+      return (await follow(new URL(from), { fetcher, maxHops: 10, hopMs: 500, signal: AbortSignal.timeout(2000) })).hops.map((h) => h.url.hostname);
+    };
+    expect(await chain(`https://www.google.com/url?q=${inner}`, 'https://www.bbc.co.uk/')).toEqual(['www.google.com', 'www.bbc.co.uk']);
+    expect(await chain(`https://shop.example/go?url=${inner}`, 'https://shop.example/basket')).toEqual(['shop.example', 'shop.example']);
   });
 
   it('the same wrapper around an honest link still looks safe, with the route shown', async () => {

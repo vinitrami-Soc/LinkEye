@@ -27,6 +27,7 @@ const scam: LinkResult = {
   ageDays: 5,
   registered: '2026-11-26',
   stopped: null,
+  next: ['Don’t open it, and don’t reply.', 'Expecting something from Evri? Use its app if you have it, or type evri.com yourself.', 'Forward a scam text to 7726. It’s free in the UK, and helps phone networks block the sender. Then delete it.', 'Already typed in card or bank details? Call your bank now: dial 159, or the number on your card.'],
   checks: [
     { label: 'Real website', result: 'parcel-help.example', source: 'Public Suffix List', state: 'info' },
     { label: 'Registered', result: '26 November 2026, 5 days ago', source: 'The registry’s record (RDAP)', state: 'warn' },
@@ -63,6 +64,16 @@ const MOCKS: Record<string, Mock> = {
   safe: { status: 200, body: { results: [safe], more: 0 } },
   careful: { status: 200, body: { results: [careful], more: 0 } },
   multi: { status: 200, body: { results: [scam, safe], more: 2 } },
+  message: {
+    status: 200,
+    body: {
+      results: [],
+      more: 0,
+      checkedAt: '2026-12-01T12:00:00.000Z',
+      signs: ['It says it’s family on a new number: “Hi mum, I dropped my phone”. Call them on the number you already have before you answer.'],
+      next: ['Don’t reply, and don’t call a number from the message.', 'Call the person or company on a number you already have.'],
+    },
+  },
   rate: { status: 429, body: { error: 'rate' } },
   server: { status: 500, body: { error: 'server' } },
   'no-link': { status: 400, body: { error: 'no-link' } },
@@ -100,7 +111,7 @@ async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(300);
 }
 
-const states = ['start', 'scam', 'safe', 'careful', 'multi', 'rate', 'server'];
+const states = ['start', 'scam', 'safe', 'careful', 'multi', 'message', 'rate', 'server'];
 for (const width of [320, 390, 768, 1440]) {
   test.describe(`${width}px`, () => {
     test.use({ viewport: { width, height: width < 500 ? 800 : 900 }, reducedMotion: 'reduce' });
@@ -174,6 +185,39 @@ test.describe('behaviour', () => {
     await check(page, 'safe');
     await expect(page.locator('#signs')).toBeHidden();
     await expect(page.locator('#checked')).toBeHidden();
+  });
+
+  test('what to do now comes right after the verdict, in order', async ({ page }) => {
+    await check(page, 'scam', true);
+    await expect(page.getByRole('heading', { name: 'What to do now' })).toBeVisible();
+    await expect(page.locator('#next-list li')).toHaveCount(4);
+    await expect(page.locator('#next-list li').nth(1)).toContainText('type evri.com yourself');
+    await expect(page.locator('#next a')).toHaveCount(0);
+    await check(page, 'safe');
+    await expect(page.locator('#next')).toBeHidden();
+  });
+
+  test('a scam message without a link shows its signs and what to do, and no verdict; the next link shows one again', async ({ page }) => {
+    await check(page, 'message', true);
+    await expect(page.locator('#result-label')).toHaveText('Your message');
+    await expect(page.locator('#signs-list li')).toHaveCount(1);
+    await expect(page.locator('#next-list li')).toHaveCount(2);
+    for (const id of ['#verdict', '#tunnel', '#stats', '#addr', '#train', '#why', '#checked']) await expect(page.locator(id)).toBeHidden();
+    await expect(page.locator('#result')).not.toContainText('verdict on the link', { useInnerText: true });
+    await page.unroute('**/api/inspect');
+    await check(page, 'scam');
+    await expect(page.locator('#verdict')).toBeVisible();
+    await expect(page.locator('#result-label')).toHaveText('Your result');
+  });
+
+  test('text with nothing to show puts the last answer away instead of leaving an empty one', async ({ page }) => {
+    await check(page, 'message', true);
+    await page.unroute('**/api/inspect');
+    await mockApi(page, 'no-link');
+    await page.locator('#input').fill('see you at 6');
+    await page.locator('#go').click();
+    await expect(page.locator('#help')).toContainText('We couldn’t find a link');
+    await expect(page.locator('#result')).toBeHidden();
   });
 
   test('only a safe result offers Open anyway, in a new tab without a referrer', async ({ page }) => {

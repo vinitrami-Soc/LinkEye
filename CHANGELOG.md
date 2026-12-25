@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **What to do now:** every result gives the next steps under the verdict: the real company's own address to type,
+  7726 for the text, and 159 for the bank if it's too late.
+- **Live lists of dangerous websites:** each stop is checked against Cloudflare 1.1.1.2 and Quad9 during the check.
+  On phishing sites up to 2 days old, "Likely scam" rose from 4% to 73%. Only website names are sent.
+- **Facebook and Instagram links:** they send a checker to their login page, which hid the link inside. It is now
+  followed.
+- **Messages without a link:** "Hi mum, this is my new number", "move your savings" and "send me the code" now get
+  their signs and what to do, instead of an error.
 - **Links hidden inside links:** a scam address wrapped in a Google, Facebook, YouTube, Outlook, LinkedIn or Bing
   link is now found and followed. Before, it could end as "Looks safe".
 - **Rules tested on real data:** on phishing sites it had never seen, 7 times as many are called "Likely scam";
