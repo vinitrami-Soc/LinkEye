@@ -64,7 +64,7 @@ The shapes are the ones in `src/model.ts`, shared by the server and the page:
 | `level` | `safe` (shown as "Looks safe"), `careful` ("Be careful"), `scam` ("Likely scam") |
 | `summary` | One plain sentence |
 | `reasons` | Biggest first; each `{ severity: 'danger' \| 'warn', text }` |
-| `hops` | Every stop: `n`, `host` (shown as is, punycode never decoded), `domain` (registrable domain), `kind` (`start`, `shortener`, `redirect`, `final`), `status` (HTTP code or null), `note`, `flags` |
+| `hops` | Every stop: `n`, `host` (shown as is, punycode never decoded), `domain` (registrable domain), `kind` (`start`, `shortener`, `hides`, `redirect`, `final`), `status` (HTTP code or null), `note`, `flags` |
 | `finalUrl` | Where it ends, as text. Credentials removed |
 | `domain` | Registrable domain of the last stop, or null when it is an IP address |
 | `ageDays` | Days since the last stop's domain was registered, or null when unknown |
@@ -81,6 +81,10 @@ The shapes are the ones in `src/model.ts`, shared by the server and the page:
 - Request: `HEAD` first; if the server answers with any error (`400` or above), one `GET` whose body is
   never read (the socket closes once the headers arrive). Many sites refuse `HEAD` from bots. No cookies, no `Referer`, an honest user agent:
   `LinkEyeBot/1.0 (+https://linkeye.vinitrami.co.in/about/)`.
+- A page that doesn't redirect but carries another website's address inside its own (`google.com/url?q=…`,
+  `google.com/amp/s/…`, `l.facebook.com/l.php?u=…`, Outlook Safe Links, Bing's base64, any `?url=…`) is a stop of
+  kind `hides`, and the hidden link is the next stop (`server/hidden.ts`). It passes every rule above and counts
+  towards the 10 hops. Searches, share buttons and sign-in returns are left alone.
 - Redirect codes 301, 302, 303, 307, 308 with a `Location` are followed; the location is resolved against
   the current URL and checked again from scratch.
 - Limits: 10 hops, 4 s per hop, 8 s for the whole request (all links in parallel), response headers at
@@ -96,6 +100,9 @@ record) stated in plain words. The verdict weighs them:
 - **Be careful:** one strong sign, or any **warning**.
 - **Looks safe:** none of them, worded "No red flags found", never as a promise.
 
+A page of kind `hides` is itself judged as the end, and the worse answer is shown, unless it is a well-known redirect
+page that exists to pass people on (`REDIRECT_SITES`): otherwise any scam could carry a real address and pass.
+
 The brand-address, look-alike and bare-IP checks look at both ends of the route: the address the message
 shows and the last stop. A scam address can bounce a checker on to a clean site, so a trick in the address
 you were sent counts even when the route ends somewhere harmless.
@@ -109,30 +116,38 @@ you were sent counts even when the route ends somewhere harmless.
 | The host is a bare IP address | proof | "The link goes to a bare number, not a named website." |
 | Points into a private network (not followed) | proof | "This link points into a private network, which a real website never does." |
 | Redirects to something that is not a web page | proof | "The link tried to send you somewhere that isn’t a web page." |
-| A brand's name inside someone else's address (`evri-redelivery.com`, `royalmail.zendesk.com`) | strong | "The address contains the name Evri, but the website belongs to evri-redelivery.com." |
-| One letter away from a brand name of 7 letters or more (`barclaya`) | strong | "barclaya.co.uk is one letter away from Barclays’s name." |
+| A brand's name inside someone else's address (`royalmail.zendesk.com`) | strong | "The address contains the name Royal Mail, but the website belongs to zendesk.com." |
+| The same with a word scams add (`evri-redelivery.com`, `facebooklogin.…`, `mydpd.…`) | a second strong sign | "It pairs that name with a word scam addresses add, such as login, refund or delivery." |
+| One slip from a brand name of 7 letters or more: a letter changed, swapped, missing or added (`barclaya`, `whastapp`) | strong | "barclaya.co.uk is a slip away from Barclays’s name." |
 | Registered less than 30 days ago | strong | "The website was registered 2 days ago. Scam websites are usually brand new." |
-| On a free hosting platform (Public Suffix List private section: `pages.dev`, `github.io`, …) | strong | "This website is on pages.dev, where anyone can make a site for free, so its age can’t be checked." |
-| An ending common in scam texts (`.top`, `.xyz`, `.zip`, `.mov`, `.click`, `.icu`, `.cfd`, `.sbs`, `.buzz`, `.rest`) | strong | "The ending .xyz is cheap and common in scam texts." |
+| On hosting where anyone can publish (`OPEN_HOSTS` in `server/brands.ts`: `pages.dev`, `github.io`, …) | strong | "This website is on pages.dev, where anyone can put up a page in minutes, so its age can’t be checked." |
+| A computer's number or factory name as the address (`…-124-198-132-135.sslip.io`, `vmi3863863.…`) | strong | "The address is a computer’s number or factory name, not a name a real company would use." |
+| An email address after the `#` | strong | "The link carries an email address at the end. Fake sign-in pages use it to fill in your name." |
+| An ending at least four times as common in phishing (`.top`, `.click`, `.cfd`, `.sbs`, `.buzz`, `.help`, `.host`, `.homes`), on a website under a year old or of unknown age | strong | "The ending .top is far more common on scam websites than on honest ones." |
+| The link starts at another website that borrows a brand's name, or is under 30 days old, and moves on (shorteners and redirect pages excepted) | strong, one for each | "The link starts at evri-redelivery.example, which uses the name Evri but isn’t Evri’s." |
 | Registered 30 to 180 days ago | context: a warning only next to another sign; alone it is a fact in the counters | "The website is only 3 months old." |
-| Other alphabets in the address (not spelling a brand) | warning | "The address uses letters from another alphabet that can look like English ones." |
+| Letters of another alphabet that pass for English ones, or mixed with them (not spelling a brand; ordinary words in another language are fine) | warning | "The address uses letters from another alphabet that can look like English ones." |
 | A link shortener in the route | warning | "A link shortener hid where the link was going." |
+| Ends on a shortener that shows no destination | warning | "This link shortener didn’t show where the link goes, so we can’t check the real website." |
+| A link hidden inside another website's address | context: a reason only next to another sign; where it leads decides | "The real link was hidden inside a link to google.com. Scammers do this so the address looks trustworthy." |
 | More than 3 hops | warning | "The link bounced through 5 addresses before landing." |
 | Ends on a page served over plain `http:` (a 4xx or 5xx refusal is not a page) | warning | "The last page isn’t encrypted." |
 | Could not finish (timeout, TLS error, no answer, unusual port, 10 hops) | warning, `partial: true` | "We couldn’t follow this link to the end: the website didn’t answer in time." |
 
-Brands for these checks (plain text only, 34): Royal Mail, Evri, DPD, DHL, Parcelforce, Yodel, GOV.UK, HMRC,
-DVLA, NHS, TV Licensing, Barclays, HSBC, Lloyds, NatWest, Santander, Halifax, Nationwide, Monzo, Starling,
-Revolut, PayPal, Amazon, Apple, Microsoft, Netflix, TfL (and ULEZ), Dartford Crossing, Post Office, Tesco
-(and Clubcard), Vodafone, EE, O2, BT (D-012). Names that are everyday words or places (Three, Sky, Dartford
-alone) are left out because they would flag honest sites. A brand-address decoy names the brand whose real
-address it copies most exactly (`tfl.gov.uk.…` is TfL, not HMRC). Each maps to the registrable domains it
-really uses (for example Microsoft's `microsoftonline.com` sign-in), so its own sites never trigger a
-warning. `tests/unit/corpus.test.ts` holds real UK websites that must look safe and scam patterns that
-must be likely scams; any wrong verdict found later becomes a new case there.
+The 50 brands, the addresses they really use, the words scams add, open hosts, shorteners and endings are data in
+`server/brands.ts`, plain text only. Everyday words, places and two-letter names (Nationwide, Halifax, Ledger, EE,
+O2, BT) count only next to a word scams add. The ending is never part of a name (`.ee` is Estonia). A decoy names
+the brand whose real address it copies most exactly (`tfl.gov.uk.…` is TfL, not HMRC), with a dot or a dash after
+it (`royalmail.com-fee.…`). `tests/unit/corpus.test.ts` holds real websites that must look safe and scam patterns
+that must be likely scams; any wrong verdict found later becomes a new case there. How the rules were chosen and
+how well they do is in `docs/ACCURACY.md`.
+
+When the last stop is a brand's own website, the summary and the "Brand names" row say so ("royalmail.com, Royal
+Mail’s own website"). Never for a domain where anyone can publish (Facebook, SharePoint, `paypal.me`), and it never
+changes the verdict.
 
 What these checks cannot see: redirects made by page scripts or `<meta refresh>`, sites that show a clean
-page to bots and a scam to phones, lists of phishing pages (URLhaus covers only malware links), and an older
+page to bots and a scam to phones, lists of phishing pages (URLhaus covers only malware links), a new scam on an ordinary-looking name, and an older
 URLhaus entry on a very busy host (its host answer holds the 100 newest links). The page and the About page
 say so.
 
@@ -148,22 +163,22 @@ instead of passing quietly.
 | Row | Source | States |
 |---|---|---|
 | Real website | Public Suffix List | `info` (with the hosting platform when there is one) |
-| Registered | The registry's record (RDAP) | under 30 days `warn`; 30 to 180 days `info`; older `ok`; free hosting `warn`; unknown `unknown` |
+| Registered | The registry's record (RDAP) | under 30 days `warn`; 30 to 180 days `info`; older `ok`; open hosting `warn`; unknown, or a shared domain with no public record, `unknown` |
 | Malware list | URLhaus, asked during this check | listed `danger`; not listed `ok`; couldn't ask (no key, failure, slow) `unknown` |
-| Brand names | LinkEye's brand list | decoy or look-alike `danger`; name or one-letter typo `warn`; else `ok` |
+| Brand names | LinkEye's brand list | decoy or look-alike `danger`; name or slip `warn`; else `ok`, naming the brand when it is its own website |
 | Address | How the address is written | `@` trick or bare number `danger`; other alphabets or a scam-text ending `warn` |
-| Route | Followed by LinkEye | private network or non-web `danger`; shortener, more than 3 stops or stopped early `warn` |
+| Route | Followed by LinkEye | private network or non-web `danger`; shortener, more than 3 stops or stopped early `warn`; a hidden link, or a refusal (401, 403, 429, 503) that hides whether people are sent on, `info` |
 | Encryption | The website's own answer | https `ok`; a served plain-http page `warn`; a refusal or no last page `unknown` |
 
 ### Signs in the message
 
-When the pasted text is a whole message, its words (with the links taken out) are read for five pressure
-tricks found in UK scam texts: it rushes you ("within 24 hours", "final notice"), asks for a small payment
-(under 100 in a currency, next to a word like fee, toll or unpaid), threatens ("suspended", "returned to
-sender"), asks you to confirm or update details, or offers money you didn't expect ("tax rebate", "claim
-your reward"). Each found kind is one plain sentence quoting the words. They are shown under "In the
-message" and never change a link's verdict: an honest company's text can use the same words. The text is
-read in memory and dropped, like the rest.
+When the pasted text is a whole message, its words (with the links taken out) are read for six tricks found in
+UK scam texts: it rushes you ("within 24 hours", "final notice"), asks for a small payment (under 100 in a
+currency, next to a word like fee, toll or unpaid), threatens ("suspended", "returned to sender"), asks you to
+confirm or update details, tells you how to switch the link back on ("reply Y, then reopen the text"), or offers
+money you didn't expect ("tax rebate", "claim your reward"). Each found kind is one plain sentence quoting the
+words. They are shown under "In the message" and never change a link's verdict: an honest company's text can use
+the same words. The text is read in memory and dropped, like the rest.
 
 ## Limits and abuse
 

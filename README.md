@@ -54,8 +54,8 @@
    script runs, no cookie is sent.
 2. **Inspect.** Every stop is checked against facts: what the server answered, who really owns the address
    (the Public Suffix List), when the domain was registered (the registry's RDAP record), whether a brand's
-   name or real address is being borrowed, look-alike letters, link shorteners, free hosting and cheap
-   endings common in scam texts.
+   name or real address is being borrowed, look-alike letters, links hidden inside other links, shorteners,
+   and hosting where anyone can publish.
 3. **Explain.** You get a verdict, the reasons in plain words with the biggest first, every stop on the
    way, and the real website highlighted. "Copy link" is always there; "Open anyway" only for a link with
    no red flags.
@@ -65,11 +65,15 @@
 | Verdict | When | What to do |
 |---|---|---|
 | **Likely scam** | Proof of a trick (a brand's real address written in front of another website, letters swapped for look-alikes, an `@` trick, a bare IP address, a link into a private network), or two strong signs together, such as a bank's name on a website registered last week | Don't tap it. Delete the message, or forward a scam text to 7726 |
-| **Be careful** | One strong sign or a smaller one: a brand's name inside someone else's address, a brand-new website, free hosting, a cheap ending, a shortener, an unencrypted page, a site that didn't answer | Don't enter details. Open the company's own app or type its address yourself |
+| **Be careful** | One strong sign or a smaller one: a brand's name inside someone else's address, a brand-new website, hosting where anyone can publish, an ending scams favour, a shortener, an unencrypted page, a site that didn't answer | Don't enter details. Open the company's own app or type its address yourself |
 | **Looks safe** | No red flags found. That is not a promise: new scam sites appear every day | Still never share a password or card details just because a message asked |
 
 The full rule table is in [`docs/SPEC.md`](docs/SPEC.md). [`tests/unit/corpus.test.ts`](tests/unit/corpus.test.ts)
 holds real UK websites that must look safe and scam patterns that must come out as likely scams.
+
+**Measured, not guessed:** on 8,289 real phishing sites the rules had never seen, the address alone earned a warning
+88% of the time. On 6,508 popular `.uk` websites it was wrongly doubted 0.23% of the time. Method and limits:
+[`docs/ACCURACY.md`](docs/ACCURACY.md).
 
 ## Privacy
 

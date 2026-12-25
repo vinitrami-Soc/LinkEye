@@ -32,6 +32,10 @@ const SIGNS: Sign[] = [
     (m) => `It asks you to “${m}”. Be wary of giving details through a link in a text.`,
   ),
   quote(
+    /\breply (?:with )?["'“]?(?:y|yes|ok|1)\b[^.!?]{0,60}\b(?:exit|close|re-?open|open|activate)\b[^.!?)]{0,60}|\bcopy (?:the |this )?link (?:in)?to (?:your |the )?(?:safari|chrome|browser)(?: browser)?/i,
+    (m) => `It tells you how to make the link work: “${m.trim()}”. iPhones switch off links from strangers to protect you, and this turns that off.`,
+  ),
+  quote(
     /\b(?:you(?:'|’)ve won|you have won|claim your (?:reward|prize|refund|gift)|refund (?:is )?(?:due|pending|available|ready)|tax rebate|free gift)\b/i,
     (m) => `It offers money or a reward you didn’t expect: “${m}”.`,
   ),

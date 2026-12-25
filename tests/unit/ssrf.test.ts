@@ -204,6 +204,28 @@ describe('S10-S15: redirects, credentials, limits', () => {
   });
 });
 
+describe('S18: a link hidden inside an address goes through the same guard', () => {
+  it('a hidden private address is refused without a request', async () => {
+    const asked: string[] = [];
+    const r = await follow(new URL('https://www.google.com/url?q=http://169.254.169.254/latest/meta-data/'), {
+      fetcher: async (url) => { asked.push(url.href); return { status: 200, location: null }; },
+      maxHops: 10, hopMs: 500, signal: AbortSignal.timeout(2000),
+    });
+    expect(r.stopped).toBe('blocked');
+    expect(asked).toEqual(['https://www.google.com/url?q=http://169.254.169.254/latest/meta-data/']);
+  });
+
+  it('hidden links inside hidden links still stop at the hop limit', async () => {
+    let n = 0;
+    const r = await follow(new URL('https://a.example/redirect?url=https%3A%2F%2Fb.example%2F'), {
+      fetcher: async () => { n++; return { status: 200, location: null }; },
+      maxHops: 3, hopMs: 500, signal: AbortSignal.timeout(2000),
+    });
+    expect(n).toBeLessThanOrEqual(3);
+    expect(r.hops.length).toBeLessThanOrEqual(3);
+  });
+});
+
 describe('S16-S17: the real request function', () => {
   it('S16: a real request to localhost is refused by our lookup, never ECONNREFUSED', async () => {
     const request = makeRequest(guardedLookup());

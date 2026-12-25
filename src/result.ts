@@ -11,7 +11,7 @@ export const LABEL: Record<Level, string> = { scam: 'Likely scam', careful: 'Be 
 const SPOKEN: Record<Level, string> = { scam: 'Serious: Likely scam', careful: 'Warning: Be careful', safe: 'Looks safe' };
 // Every state is written out, so it never rests on colour alone.
 const STATE: Record<CheckState, string> = { ok: 'No problem found', info: 'Fact', warn: 'Warning', danger: 'Red flag', unknown: 'Not checked' };
-const KIND: Record<Hop['kind'], string> = { start: 'Start', shortener: 'Link shortener', redirect: 'Redirect', final: 'Final page' };
+const KIND: Record<Hop['kind'], string> = { start: 'Start', shortener: 'Link shortener', hides: 'Held another link', redirect: 'Redirect', final: 'Final page' };
 
 const plural = (n: number, word: string) => `${word}${n === 1 ? '' : 's'}`;
 
@@ -29,6 +29,7 @@ function hostLine(hop: Hop): HTMLElement {
 function stopLine(hop: Hop, last: boolean, stopped: boolean): string {
   if (last && stopped) return hop.note;
   const code = hop.status === null ? 'no answer' : String(hop.status);
+  if (hop.kind === 'hides') return `Held another link inside its address (${code}). We followed that one too`;
   if (last) return `${KIND[hop.kind]}, answered (${code})`;
   return `${KIND[hop.kind]}, sent you on (${code})`;
 }

@@ -65,6 +65,57 @@ describe('POST /api/inspect', () => {
     expect(body.results[0].ageDays).toBe(9000);
   });
 
+  // A page that carries another link is still the page the visitor lands on. Only well-known redirect pages, which
+  // exist to pass people on, are seen through; otherwise a scam could add ?url=https://www.royalmail.com and pass.
+  describe('a page that carries another link', () => {
+    const check = async (link: string, ages: Record<string, number>) => {
+      const spy: Deps = { ...deps, fetcher: async () => ({ status: 200, location: null }), age: async (d) => (ages[d] === undefined ? null : { days: ages[d], date: '2002-02-28' }) };
+      return (await (await handleInspect(post(JSON.stringify({ text: link })), spy, makeLimiter())).json()).results[0];
+    };
+    const real = encodeURIComponent('https://www.royalmail.com/');
+    const fake = encodeURIComponent('https://royalmail.com.secure-login.example/pay');
+
+    it('a brand-new page can’t borrow a real address to look safe', async () => {
+      const r = await check(`https://pay-parcel.example/go?url=${real}`, { 'pay-parcel.example': 3, 'royalmail.com': 11000 });
+      expect(r.level).toBe('careful');
+      expect(r.domain).toBe('pay-parcel.example');
+      expect(r.ageDays).toBe(3);
+      expect(r.summary).not.toContain('Royal Mail');
+    });
+
+    it('an ordinary page is named as the end, not the address it carries', async () => {
+      const r = await check(`https://old-shop.example/go?url=${real}`, { 'old-shop.example': 5000, 'royalmail.com': 11000 });
+      expect(r.summary).toBe('No red flags found. It ends up on old-shop.example.');
+    });
+
+    it('a scam carried by an ordinary page still wins', async () => {
+      const r = await check(`https://old-shop.example/go?url=${fake}`, { 'old-shop.example': 5000 });
+      expect(r.level).toBe('scam');
+      expect(r.domain).toBe('secure-login.example');
+    });
+
+    it('a well-known redirect page is seen through', async () => {
+      const r = await check(`https://www.google.com/url?q=${real}`, { 'google.com': 10000, 'royalmail.com': 11000 });
+      expect(r.summary).toBe('No red flags found. It ends up on royalmail.com, Royal Mail’s own website.');
+    });
+  });
+
+  it('asks how old the first website is when the link moves on, but not for shorteners or redirect pages', async () => {
+    const run = async (link: string) => {
+      const asked: string[] = [];
+      const spy: Deps = {
+        ...deps,
+        fetcher: async (url) => (url.hostname.endsWith('evri.com') || url.hostname.endsWith('google.com') ? { status: 200, location: null } : { status: 302, location: 'https://www.evri.com/' }),
+        age: async (domain) => { asked.push(domain); return { days: domain === 'evri.com' ? 9000 : 2, date: '2026-12-23' }; },
+      };
+      const body = await (await handleInspect(post(JSON.stringify({ text: link })), spy, makeLimiter())).json();
+      return { asked: asked.sort(), level: body.results[0].level, ageDays: body.results[0].ageDays };
+    };
+    expect(await run('https://quiet-garden.example/x')).toEqual({ asked: ['evri.com', 'quiet-garden.example'], level: 'careful', ageDays: 9000 });
+    expect((await run('https://bit.ly/x')).asked).toEqual(['evri.com']);
+    expect((await run('https://www.google.com/url?q=https%3A%2F%2Fwww.evri.com%2F')).asked).toEqual(['evri.com']);
+  });
+
   it('a URLhaus failure leaves the rest of the check standing', async () => {
     const broken: Deps = { ...deps, listed: async () => { throw new Error('urlhaus down'); } };
     const res = await handleInspect(post(JSON.stringify({ text: 'https://www.gov.uk/' })), broken, makeLimiter());

@@ -1,12 +1,13 @@
 // Turns a followed route into what the page shows: a verdict, reasons in plain words (biggest first) and
 // every stop. Rules are the table in docs/SPEC.md. "Looks safe" is worded as "No red flags found".
 import type { Check, CheckState, Flag, Hop, HopKind, Level, LinkResult } from '../src/model.js';
-import { BRAND_COUNT, brandCheck, hostingPlatform, isIpHost, isShortener, registrable, riskyTld, scriptWarning } from './domain.js';
+import { BRAND_COUNT, brandCheck, isIpHost, isShortener, openHost, ownSite, passesOn, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from './domain.js';
 import type { FollowResult } from './follow.js';
 
 const NOTES: Record<HopKind, string> = {
   start: 'Where the link starts.',
   shortener: 'A link shortener. It hides where the link is really going.',
+  hides: 'Holds another link inside its address. We followed that one too.',
   redirect: 'Sent you on to another address.',
   final: 'The page you would land on.',
 };
@@ -46,6 +47,8 @@ const ago = (days: number) => (days >= 365 ? `${plural(Math.floor(days / 365), '
 export interface Lookups {
   /** The day the registry says the last stop's domain was registered (YYYY-MM-DD), or null when unknown. */
   registered?: string | null;
+  /** Days since the first stop's domain was registered, when the link moved on to another website. */
+  startAgeDays?: number | null;
   /** The `href`s of stops that URLhaus lists as spreading malware right now; null when it couldn't be checked. */
   listed?: ReadonlySet<string> | null;
 }
@@ -70,10 +73,10 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   const hops: Hop[] = route.hops.map((h, i) => {
     const isLast = i === route.hops.length - 1;
     const shortener = isShortener(host(h.url));
-    const kind: HopKind = isLast && reached ? 'final' : shortener ? 'shortener' : i === 0 ? 'start' : 'redirect';
+    const kind: HopKind = h.hides ? 'hides' : isLast && reached ? 'final' : shortener ? 'shortener' : i === 0 ? 'start' : 'redirect';
     const flags: Flag[] = [];
     if (listed.has(h.url.href)) flags.push({ severity: 'danger', text: 'On a public list of malware links' });
-    if (shortener) flags.push({ severity: 'warn', text: 'Hides the real address' });
+    if (shortener || h.hides) flags.push({ severity: 'warn', text: 'Hides the real address' });
     if (isLast && route.stopped) flags.push({ severity: route.stopped === 'blocked' ? 'danger' : 'warn', text: STOP_NOTES[route.stopped]! });
     return {
       n: i + 1,
@@ -95,7 +98,8 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   const pretend = [finalHost, startHost]
     .map((h) => ({ site: registrable(h) ?? h, hit: brandCheck(h) }))
     .find(({ hit }) => hit?.kind === 'decoy' || hit?.kind === 'lookalike');
-  const platform = hostingPlatform(finalHost);
+  const platform = openHost(finalHost);
+  const own = ownSite(finalHost);
   // Strong signs: one alone means Be careful; two together mean Likely scam (docs/SPEC.md).
   const strong: string[] = [];
 
@@ -112,28 +116,54 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   }
   if (pretend?.hit?.kind === 'lookalike') danger.push(`${pretend.site} is spelled to look like ${pretend.hit.brand}, with letters swapped for look-alikes.`);
 
-  if (brand?.kind === 'name') strong.push(`The address contains the name ${brand.brand}, but the website belongs to ${shown}.`);
-  if (brand?.kind === 'typo') strong.push(`${shown} is one letter away from ${brand.brand}’s name.`);
+  if (brand?.kind === 'name' || brand?.kind === 'lure') strong.push(`The address contains the name ${brand.brand}, but the website belongs to ${shown}.`);
+  if (brand?.kind === 'lure') strong.push('It pairs that name with a word scam addresses add, such as login, refund or delivery.');
+  if (brand?.kind === 'typo') strong.push(`${shown} is a slip away from ${brand.brand}’s name.`);
   if (ageDays !== null && ageDays < 30) strong.push(`The website was registered ${plural(ageDays, 'day')} ago. Scam websites are usually brand new.`);
-  if (platform) strong.push(`This website is on ${platform}, where anyone can make a site for free, so its age can’t be checked.`);
-  const tld = riskyTld(finalHost);
-  if (tld) strong.push(`The ending ${tld} is cheap and common in scam texts.`);
+  if (platform) strong.push(`This website is on ${platform}, where anyone can put up a page in minutes, so its age can’t be checked.`);
+  if (serverName(finalHost)) strong.push('The address is a computer’s number or factory name, not a name a real company would use.');
+  if (/@[\w-]+\.\w/.test(decodeURIComponent(input.hash.replace(/%(?![\da-f]{2})/gi, '%25')))) strong.push('The link carries an email address at the end. Fake sign-in pages use it to fill in your name.');
+  // Scam sites are thrown away in weeks, so an ending says nothing about a website that has lasted a year.
+  const tld = ageDays === null || ageDays < 365 ? riskyTld(finalHost) : null;
+  if (tld) strong.push(`The ending ${tld} is far more common on scam websites than on honest ones.`);
+
+  // Scam pages often send a checker on to the real website, so where the link starts counts too. Brands own spare
+  // names that do the same, so without a brand-new start it is one sign, not proof.
+  const startSite = registrable(startHost) ?? startHost;
+  if (startSite !== registrable(host(last.url)) && !passesOn(startHost) && !pretend?.hit) {
+    const before = strong.length;
+    const from = brandCheck(startHost);
+    const startAge = lookups.startAgeDays ?? null;
+    const fresh = startAge !== null && startAge < 30;
+    if (from) strong.push(`The link starts at ${startSite}, which uses the name ${from.brand} but isn’t ${from.brand}’s.`);
+    if (fresh) strong.push(`The link starts at ${startSite}, a website registered ${plural(startAge, 'day')} ago.`);
+    if (strong.length > before) warn.push(`It then moved us on to ${shown}. Scam pages do this to look innocent when they are checked.`);
+  }
 
   // A few months old is normal for an honest new site, so on its own it is a fact (the counters show it), not a
   // warning. It joins the reasons only when something else is wrong. Under 30 days stays a strong sign above.
   const young = ageDays !== null && ageDays >= 30 && ageDays < 180 ? `The website is only ${plural(Math.max(1, Math.round(ageDays / 30)), 'month')} old.` : null;
   if (scriptWarning(finalHost) && brand?.kind !== 'lookalike') warn.push('The address uses letters from another alphabet that can look like English ones.');
   if (hops.some((h) => h.kind === 'shortener')) warn.push('A link shortener hid where the link was going.');
-  if (route.hops.length > 3) warn.push(`The link bounced through ${route.hops.length} addresses before landing.`);
+  const silent = reached && isShortener(finalHost) && last.url.pathname !== '/';
+  if (silent) warn.push('This link shortener didn’t show where the link goes, so we can’t check the real website.');
+  // A page that only held the next link is not a bounce, so it doesn't count here.
+  const bounces = route.hops.filter((h) => !h.hides).length;
+  if (bounces > 3) warn.push(`The link bounced through ${bounces} addresses before landing.`);
   // Only a page that was actually served counts: a 403 or 500 to our check is a refusal, not an unencrypted page.
   if (reached && last.url.protocol === 'http:' && last.status !== null && last.status < 400) warn.push('The last page isn’t encrypted.');
   const incomplete = route.stopped !== null && route.stopped !== 'blocked' && route.stopped !== 'scheme';
   if (incomplete) warn.push(`We couldn’t follow this link to the end: ${STOP_REASONS[route.stopped!]}.`);
   if (young && (danger.length || strong.length || warn.length)) warn.unshift(young);
+  // Honest messages wrap links too, so where the hidden link goes decides; the wrapper is a reason only next to one.
+  const wrapper = route.hops.find((h) => h.hides);
+  const wrapped = wrapper ? registrable(host(wrapper.url)) ?? host(wrapper.url) : null;
+  if (wrapped && (danger.length || strong.length || warn.length)) warn.push(`The real link was hidden inside a link to ${wrapped}. Scammers do this so the address looks trustworthy.`);
 
   const escalated = strong.length >= 2;
   const level: Level = danger.length || escalated ? 'scam' : strong.length || warn.length ? 'careful' : 'safe';
-  const ends = route.stopped ? `It got as far as ${shown}.` : `It ends up on ${shown}.`;
+  const place = own ? `${shown}, ${own}` : shown;
+  const ends = route.stopped ? `It got as far as ${place}.` : `It ends up on ${place}.`;
   const summary =
     level === 'safe'
       ? `No red flags found. ${ends}`
@@ -156,14 +186,19 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   if (input.username || input.password) tricks.push(['danger', 'hides the real website behind an @']);
   if (isIpHost(finalHost) || isIpHost(startHost)) tricks.push(['danger', 'a bare number, not a named website']);
   if (scriptWarning(finalHost) && brand?.kind !== 'lookalike') tricks.push(['warn', 'mixes letters from other alphabets']);
-  if (tld) tricks.push(['warn', `ends in ${tld}, common in scam texts`]);
+  if (serverName(finalHost)) tricks.push(['warn', 'a computer’s number or factory name']);
+  if (tld) tricks.push(['warn', `ends in ${tld}, common on scam websites`]);
   const trickText = tricks.map(([, t]) => t).join('; ');
+  // These answers mean "not you", not "no page": a visitor's phone may be shown something else, or sent on.
+  const refused = reached && last.status !== null && [401, 403, 429, 503].includes(last.status) ? `. The website refused our check (${last.status}), so we can’t tell whether it sends people on` : '';
   const checks: Check[] = [
     row('Real website', platform ? `${shown}, on ${platform}` : shown, 'Public Suffix List', 'info'),
     route.stopped === 'blocked'
       ? row('Registered', 'Not asked: the link points into a private network', 'The registry’s record (RDAP)', 'unknown')
       : platform
-        ? row('Registered', `Can’t be checked: anyone can make a site on ${platform} for free`, 'The registry’s record (RDAP)', 'warn')
+        ? row('Registered', `Can’t be checked: anyone can put up a page on ${platform}`, 'The registry’s record (RDAP)', 'warn')
+        : sharedDomain(finalHost)
+          ? row('Registered', `No public record: ${sharedDomain(finalHost)} doesn’t list its websites one by one`, 'The registry’s record (RDAP)', 'unknown')
         : domain === null
           ? row('Registered', 'No record: a bare number isn’t registered', 'The registry’s record (RDAP)', 'unknown')
           : ageDays === null
@@ -174,11 +209,11 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
       : row('Malware list', malware ? 'On the list as active right now' : 'Not on the list', 'URLhaus (abuse.ch), asked during this check', malware ? 'danger' : 'ok'),
     pretend?.hit
       ? row('Brand names', `Pretends to be ${pretend.hit.brand}`, 'LinkEye’s brand list', 'danger')
-      : brand?.kind === 'name'
+      : brand?.kind === 'name' || brand?.kind === 'lure'
         ? row('Brand names', `Uses the name ${brand.brand}, but the website is ${shown}`, 'LinkEye’s brand list', 'warn')
         : brand?.kind === 'typo'
-          ? row('Brand names', `One letter away from ${brand.brand}`, 'LinkEye’s brand list', 'warn')
-          : row('Brand names', `No borrowed name or look-alike of the ${BRAND_COUNT} brands we watch`, 'LinkEye’s brand list', 'ok'),
+          ? row('Brand names', `A slip away from ${brand.brand}`, 'LinkEye’s brand list', 'warn')
+          : row('Brand names', own ? `This is ${own}` : `No borrowed name or look-alike of the ${BRAND_COUNT} brands we watch`, 'LinkEye’s brand list', 'ok'),
     row(
       'Address',
       trickText ? trickText.charAt(0).toUpperCase() + trickText.slice(1) : 'No hidden @, bare number, mixed alphabets or scam-text ending',
@@ -193,9 +228,9 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
           ? row('Route', `Stopped after ${stops}: ${STOP_REASONS[route.stopped ?? '']}`, 'Followed by LinkEye, one stop at a time', 'warn')
           : row(
               'Route',
-              `${stops}, ${hops.some((h) => h.kind === 'shortener') ? 'through a link shortener' : 'no link shortener'}`,
+              `${stops}, ${wrapped ? `one hidden inside a link to ${wrapped}` : silent ? 'ending at a link shortener' : hops.some((h) => h.kind === 'shortener') ? 'through a link shortener' : 'no link shortener'}${refused}`,
               'Followed by LinkEye, one stop at a time',
-              hops.some((h) => h.kind === 'shortener') || route.hops.length > 3 ? 'warn' : 'ok',
+              hops.some((h) => h.kind === 'shortener') || bounces > 3 || silent ? 'warn' : wrapped || refused ? 'info' : 'ok',
             ),
     !reached
       ? row('Encryption', 'We didn’t reach the last page', 'The website’s own answer', 'unknown')

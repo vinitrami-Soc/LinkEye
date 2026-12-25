@@ -82,6 +82,7 @@ npm run build         # production build to dist/
 npm run preview       # serves dist/ with the production CSP on port 4173
 npm run test:e2e      # builds, serves with the real CSP, runs Playwright with the API mocked
 npm run og            # builds, then renders public/og.png and the README pictures in docs/readme/
+npm run accuracy -- <phishing.txt> <crux.csv.gz>   # scores the address rules on real lists (docs/ACCURACY.md)
 npm run icons         # renders the app icons in public/icons/ from public/favicon.svg
 ```
 
@@ -100,4 +101,5 @@ its own job. Hallmark wins on conflicts. `docs/DESIGN.md` records what each one 
 - `docs/DECISIONS.md`: every plugin, library and architecture decision, with versions and dates checked
 - `docs/RESEARCH.md`: current-state research and the competitor scan
 - `docs/SPEC.md`, `docs/THREAT-MODEL.md`: what v1 does, and the safety rules with their tests
+- `docs/ACCURACY.md`: how the rules score on real phishing and honest sites, and how to measure again
 - `docs/PROGRESS.md`: running log

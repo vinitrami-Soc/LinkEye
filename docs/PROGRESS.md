@@ -293,3 +293,14 @@ sitemap, no structured data, About and Privacy without a link preview, no 404 pa
 - Footer: "Made by Vinit Rami" links to www.vinitrami.co.in.
 - `tests/unit/seo.test.ts` (13 tests) holds all of it. typecheck, lint, 278 unit tests, contrast, build and 53 e2e
   tests pass.
+
+## 2026-12-25: Accuracy, measured on real addresses (D-014)
+
+- Found on the live site: a scam link wrapped in Google, Facebook, YouTube, Outlook or LinkedIn looked safe (6 of 6);
+  `www.vehicle-tax.service.gov.uk` was called free hosting; `delfi.ee` was "using the name EE"; a dead shortener looked
+  safe.
+- Rules rewritten on 17,738 phishing hosts and scored on 8,289 others: "Likely scam" 0.88% to 6.07%, any warning 85.87%
+  to 88.30%. False warnings on popular `.uk` sites 1.14% to 0.23%, on Chrome's top 100,000 2.33% to 1.26%.
+- Reviewing the new rules as an attacker found two holes before release (a real address added to a scam link; a scam that
+  bounces checkers to the real site). Both closed, each with tests.
+- Checks: unit 349, SSRF 101, e2e 53, contrast and build pass; lint has the 23 old warnings. Worst-case parsing 3 ms.

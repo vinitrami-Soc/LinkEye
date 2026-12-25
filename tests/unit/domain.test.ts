@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandCheck, hostingPlatform, icannDomain, isShortener, registrable, riskyTld, scriptWarning } from '../../server/domain.js';
+import { brandCheck, icannDomain, isShortener, openHost, ownSite, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from '../../server/domain.js';
 
 describe('registrable domain', () => {
   it('finds who really runs the site', () => {
@@ -11,8 +11,9 @@ describe('registrable domain', () => {
   it('treats hosting platforms as separate sites, but asks the registry about the platform', () => {
     expect(registrable('evri-parcel.pages.dev')).toBe('evri-parcel.pages.dev');
     expect(icannDomain('evri-parcel.pages.dev')).toBe('pages.dev');
-    expect(hostingPlatform('evri-parcel.pages.dev')).toBe('pages.dev');
-    expect(hostingPlatform('www.royalmail.com')).toBeNull();
+    expect(openHost('evri-parcel.pages.dev')).toBe('pages.dev');
+    expect(openHost('www.royalmail.com')).toBeNull();
+    expect(sharedDomain('evri-parcel.pages.dev')).toBe('pages.dev');
   });
 
   it('returns null for IP addresses', () => {
@@ -39,7 +40,8 @@ describe('brandCheck', () => {
   });
 
   it('a brand name inside someone else’s address is only a name match', () => {
-    expect(brandCheck('evri-redelivery.com')).toEqual({ brand: 'Evri', kind: 'name' });
+    expect(brandCheck('evri.someone.example')).toEqual({ brand: 'Evri', kind: 'name' });
+    expect(brandCheck('evri-redelivery.com')).toEqual({ brand: 'Evri', kind: 'lure' });
     expect(brandCheck('royalmail.zendesk.com')).toEqual({ brand: 'Royal Mail', kind: 'name' });
   });
 
@@ -74,9 +76,33 @@ describe('small checks', () => {
   it('warns about punycode and mixed alphabets', () => {
     expect(scriptWarning('xn--pypal-4ve.com')).toBe(true);
     expect(scriptWarning('www.example.com')).toBe(false);
+    // Written wholly in letters that look English, so it could pass for "coca".
+    expect(scriptWarning('соса.example')).toBe(true);
+    // Accents and ordinary words in another language can't be mistaken for an English address.
+    for (const host of ['xn--mller-kva.de', 'президент.рф', 'παράδειγμα.example']) expect(scriptWarning(host), host).toBe(false);
   });
 
-  it('names cheap endings common in scam texts', () => {
+  it('knows a brand’s own website, and never vouches for pages anyone can write', () => {
+    expect(ownSite('www.royalmail.com')).toBe('Royal Mail’s own website');
+    expect(ownSite('www.vehicle-tax.service.gov.uk')).toBe('an official UK government address');
+    expect(ownSite('tfl.gov.uk')).toBe('TfL’s own website');
+    for (const host of ['contoso.sharepoint.com', 'www.paypal.me', 'x.s3.amazonaws.com', 'www.facebook.com', 'royalmail.com.evil.example', 'www.lloyds.com']) expect(ownSite(host), host).toBeNull();
+  });
+
+  it('calls only real open hosting open: government services and sold endings are shared, not open', () => {
+    expect(openHost('www.vehicle-tax.service.gov.uk')).toBeNull();
+    expect(sharedDomain('www.vehicle-tax.service.gov.uk')).toBe('service.gov.uk');
+    expect(openHost('shop.uk.com')).toBeNull();
+    expect(openHost('www.wordpress.com')).toBeNull();
+    expect(openHost('x.s3.eu-west-1.amazonaws.com')).toBe('amazonaws.com');
+  });
+
+  it('spots a computer’s number or factory name used as a website name', () => {
+    for (const host of ['verify-124-198-132-135.sslip.io', 'vmi3863863.contaboserver.net', 'a.192.0.2.7.nip.io']) expect(serverName(host), host).toBe(true);
+    for (const host of ['www.bbc.co.uk', '1-2-3-go.example', '999-888-777-666.example', 'ns1.example.com']) expect(serverName(host), host).toBe(false);
+  });
+
+  it('names endings far more common on scam websites', () => {
     expect(riskyTld('parcel-help.top')).toBe('.top');
     expect(riskyTld('royalmail.com')).toBeNull();
   });

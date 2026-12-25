@@ -3,7 +3,8 @@
 
 export type Level = 'safe' | 'careful' | 'scam';
 export type Severity = 'warn' | 'danger';
-export type HopKind = 'start' | 'shortener' | 'redirect' | 'final';
+/** `hides`: a page that did not redirect, but whose address carries the next link inside it. */
+export type HopKind = 'start' | 'shortener' | 'hides' | 'redirect' | 'final';
 
 export interface Flag {
   severity: Severity;

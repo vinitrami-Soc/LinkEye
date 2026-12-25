@@ -1,7 +1,7 @@
 // Checks the links in a text: up to 3, in parallel, inside one overall deadline.
 import type { InspectResponse, Level, LinkResult } from '../src/model.js';
-import { hostingPlatform, icannDomain } from './domain.js';
-import { follow } from './follow.js';
+import { icannDomain, passesOn, registrable, sharedDomain } from './domain.js';
+import { type FollowResult, follow } from './follow.js';
 import { extractLinks, toUrl } from './links.js';
 import type { Registration } from './rdap.js';
 import { messageSigns } from './signs.js';
@@ -25,19 +25,36 @@ export class NoLinkError extends Error {}
 
 async function inspectOne(start: URL, deps: Deps, signal: AbortSignal): Promise<LinkResult> {
   const route = await follow(start, { fetcher: deps.fetcher, maxHops: deps.maxHops, hopMs: deps.hopMs, signal });
-  const last = lastWebStop(route);
-  // A site on a hosting platform has no registration of its own: asking would return the platform's age.
-  const host = last.url.hostname;
-  const domain = route.stopped === 'blocked' || hostingPlatform(host) ? null : icannDomain(host);
   // A private address never leaves the server, and a stop that isn't a web address has no host to ask about.
   const web = route.hops
     .map((h) => h.url)
     .filter((u, i, all) => (u.protocol === 'http:' || u.protocol === 'https:') && !(route.stopped === 'blocked' && i === all.length - 1));
-  const [registration, listed] = await Promise.all([
-    domain && !signal.aborted ? deps.age(domain, signal).catch(() => null) : null,
-    web.length && !signal.aborted ? deps.listed(web, signal).catch(() => null) : null,
-  ]);
-  return buildResult(start, route, registration?.days ?? null, { registered: registration?.date ?? null, listed });
+  const listed = web.length && !signal.aborted ? deps.listed(web, signal).catch(() => null) : null;
+
+  // Each registry is asked once, however many stops share a website. A site under a shared domain (pages.dev,
+  // uk.com) has no registration of its own: asking would return the shared domain's age.
+  const ages = new Map<string, Promise<Registration | null>>();
+  const age = (host: string): Promise<Registration | null> => {
+    const domain = sharedDomain(host) ? null : icannDomain(host);
+    if (!domain || signal.aborted) return Promise.resolve(null);
+    const known = ages.get(domain) ?? deps.age(domain, signal).catch(() => null);
+    ages.set(domain, known);
+    return known;
+  };
+  const judge = async (r: FollowResult): Promise<LinkResult> => {
+    const last = lastWebStop(r).url.hostname;
+    const moved = registrable(start.hostname) !== registrable(last) && !passesOn(start.hostname) && r.stopped !== 'blocked';
+    const [end, begin] = await Promise.all([r.stopped === 'blocked' ? null : age(last), moved ? age(start.hostname) : null]);
+    return buildResult(start, r, end?.days ?? null, { registered: end?.date ?? null, startAgeDays: begin?.days ?? null, listed: await listed });
+  };
+
+  // A page that only carries another link is still the page the visitor lands on, unless it exists to pass people
+  // on (google.com/url). So it is judged as an end of its own, and the worse of the two answers is shown.
+  const results = [await judge(route)];
+  for (const [i, h] of [...route.hops.entries()].reverse()) {
+    if (h.hides && !passesOn(h.url.hostname)) results.push(await judge({ hops: [...route.hops.slice(0, i), { url: h.url, status: h.status }], stopped: null }));
+  }
+  return results.reduce((best, r) => (RANK[r.level] <= RANK[best.level] ? r : best));
 }
 
 export async function inspectText(text: string, deps: Deps): Promise<InspectResponse> {

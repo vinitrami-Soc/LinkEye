@@ -47,7 +47,7 @@ describe('verdict', () => {
       11402,
     );
     expect(r.level).toBe('scam');
-    expect(r.summary).toBe('This link pretends to be Royal Mail. It ends up on royalmail.com.');
+    expect(r.summary).toBe('This link pretends to be Royal Mail. It ends up on royalmail.com, Royal Mail’s own website.');
     expect(r.reasons[0]?.text).toContain('in front of a different website, parcel-fee.example.');
   });
 
@@ -58,7 +58,7 @@ describe('verdict', () => {
       10000,
     );
     expect(r.level).toBe('scam');
-    expect(r.summary).toBe('This link pretends to be PayPal. It ends up on paypal.com.');
+    expect(r.summary).toBe('This link pretends to be PayPal. It ends up on paypal.com, PayPal’s own website.');
     expect(r.reasons[0]?.text).toBe('xn--pypal-4ve.example is spelled to look like PayPal, with letters swapped for look-alikes.');
   });
 
@@ -75,7 +75,7 @@ describe('verdict', () => {
     const r = buildResult(new URL('https://www.gov.uk/'), route([hop('https://www.gov.uk/', 200)]), 9000);
     expect(r.level).toBe('safe');
     expect(r.reasons).toEqual([]);
-    expect(r.summary).toBe('No red flags found. It ends up on www.gov.uk.');
+    expect(r.summary).toBe('No red flags found. It ends up on www.gov.uk, an official UK government address.');
   });
 
   it('a shortener on its own is a reason to be careful', () => {
@@ -96,6 +96,37 @@ describe('verdict', () => {
     expect(r.domain).toBe('a.example');
     expect(r.checks?.[0]?.result).toBe('a.example');
     expect(r.finalUrl).toBe('tel:+447700900123');
+  });
+
+  // Scam pages often send a checker on to the real website ("cloaking"), so where the link starts counts too.
+  describe('a link that starts somewhere else and ends on the real website', () => {
+    const bounce = (start: string, startAge: number | null) =>
+      buildResult(new URL(`https://${start}/x`), route([hop(`https://${start}/x`, 302), hop('https://www.evri.com/', 200)]), 9000, { listed: new Set(), startAgeDays: startAge });
+
+    it('a scam-shaped start is a reason to be careful, and says why', () => {
+      const r = bounce('evri-redelivery.example', 4000);
+      expect(r.level).toBe('careful');
+      expect(r.reasons.map((x) => x.text)).toEqual([
+        'The link starts at evri-redelivery.example, which uses the name Evri but isn’t Evri’s.',
+        'It then moved us on to evri.com. Scam pages do this to look innocent when they are checked.',
+      ]);
+    });
+
+    it('a brand-new start with a borrowed name is a likely scam', () => {
+      expect(bounce('evri-redelivery.example', 2).level).toBe('scam');
+    });
+
+    it('a brand-new start alone is a reason to be careful', () => {
+      const r = bounce('quiet-garden.example', 2);
+      expect(r.level).toBe('careful');
+      expect(r.reasons[0]?.text).toBe('The link starts at quiet-garden.example, a website registered 2 days ago.');
+    });
+
+    it('shorteners, mailing services and old websites that pass people on are fine', () => {
+      expect(bounce('click.mailer.example', 4000).level).toBe('safe');
+      expect(bounce('click.mailer.example', null).level).toBe('safe');
+      expect(bounce('email.evri.com', null).level).toBe('safe');
+    });
   });
 
   it('a link into a private network is a likely scam', () => {
@@ -190,7 +221,7 @@ describe('verdict', () => {
   it('a site on a free hosting platform says why its age is unknown', () => {
     const r = buildResult(new URL('https://evri-parcel.pages.dev/'), route([hop('https://evri-parcel.pages.dev/', 200)]), null);
     expect(r.ageDays).toBeNull();
-    expect(r.reasons.map((x) => x.text)).toContain('This website is on pages.dev, where anyone can make a site for free, so its age can’t be checked.');
+    expect(r.reasons.map((x) => x.text)).toContain('This website is on pages.dev, where anyone can put up a page in minutes, so its age can’t be checked.');
     expect(r.level).toBe('scam');
   });
 });
@@ -209,7 +240,7 @@ describe('what we checked', () => {
       { label: 'Real website', result: 'vinitrami.co.in', source: 'Public Suffix List', state: 'info' },
       { label: 'Registered', result: '20 October 2026, 42 days ago', source: 'The registry’s record (RDAP)', state: 'info' },
       { label: 'Malware list', result: 'Not on the list', source: 'URLhaus (abuse.ch), asked during this check', state: 'ok' },
-      { label: 'Brand names', result: 'No borrowed name or look-alike of the 34 brands we watch', source: 'LinkEye’s brand list', state: 'ok' },
+      { label: 'Brand names', result: 'No borrowed name or look-alike of the 50 brands we watch', source: 'LinkEye’s brand list', state: 'ok' },
       { label: 'Address', result: 'No hidden @, bare number, mixed alphabets or scam-text ending', source: 'How the address is written', state: 'ok' },
       { label: 'Route', result: '1 stop, no link shortener', source: 'Followed by LinkEye, one stop at a time', state: 'ok' },
       { label: 'Encryption', result: 'The last page uses https', source: 'The website’s own answer', state: 'ok' },
@@ -243,13 +274,50 @@ describe('what we checked', () => {
 
   it('free hosting, an old domain, a refusal over http and address tricks each read as what they are', () => {
     const pages = buildResult(new URL('https://evri-parcel.pages.dev/'), route([hop('https://evri-parcel.pages.dev/', 200)]), null);
-    expect(state(pages, 'Registered')).toMatchObject({ result: 'Can’t be checked: anyone can make a site on pages.dev for free', state: 'warn' });
+    expect(state(pages, 'Registered')).toMatchObject({ result: 'Can’t be checked: anyone can put up a page on pages.dev', state: 'warn' });
     expect(state(pages, 'Real website')).toMatchObject({ result: 'evri-parcel.pages.dev, on pages.dev' });
     const old = buildResult(new URL('https://www.gov.uk/'), route([hop('https://www.gov.uk/', 200)]), 9000, { registered: '2002-02-28' });
     expect(state(old, 'Registered')).toMatchObject({ result: '28 February 2002, 24 years ago', state: 'ok' });
     const tesco = buildResult(new URL('http://tesco.com/'), route([hop('http://tesco.com/', 403)]), 11669);
     expect(state(tesco, 'Encryption')).toMatchObject({ result: 'No page was shown: the website refused our check', state: 'unknown' });
     const trick = buildResult(new URL('https://royalmail.com@pay-fee.top/'), route([hop('https://pay-fee.top/', 200)]), 3);
-    expect(state(trick, 'Address')).toMatchObject({ result: 'Hides the real website behind an @; ends in .top, common in scam texts', state: 'danger' });
+    expect(state(trick, 'Address')).toMatchObject({ result: 'Hides the real website behind an @; ends in .top, common on scam websites', state: 'danger' });
+  });
+
+  it('says so when a website really is the brand’s own, and when a shared domain keeps no public record', () => {
+    const real = buildResult(new URL('https://www.royalmail.com/track'), route([hop('https://www.royalmail.com/track', 200)]), 11402, { listed: new Set() });
+    expect(real.summary).toBe('No red flags found. It ends up on royalmail.com, Royal Mail’s own website.');
+    expect(state(real, 'Brand names')).toMatchObject({ result: 'This is Royal Mail’s own website', state: 'ok' });
+    const slow = buildResult(new URL('https://www.dhl.com/'), route([hop('https://www.dhl.com/', null)], 'timeout'), 10000);
+    expect(slow.summary).toBe('We couldn’t finish checking this link. It got as far as dhl.com, DHL’s own website.');
+    const tax = buildResult(new URL('https://www.tax.service.gov.uk/'), route([hop('https://www.tax.service.gov.uk/', 200)]), null, { listed: new Set() });
+    expect(tax.level).toBe('safe');
+    expect(state(tax, 'Registered')).toMatchObject({ result: 'No public record: service.gov.uk doesn’t list its websites one by one', state: 'unknown' });
+    // Anyone can write on these, so the address alone never vouches for the page.
+    const page = buildResult(new URL('https://www.facebook.com/x'), route([hop('https://www.facebook.com/x', 200)]), 9000, { listed: new Set() });
+    expect(state(page, 'Brand names')?.result).toContain('No borrowed name');
+  });
+
+  it('says when the last website refused the check, since it may send people on', () => {
+    const r = buildResult(new URL('https://shop.example/x'), route([hop('https://shop.example/x', 403)]), 5000, { listed: new Set() });
+    expect(r.level).toBe('safe');
+    expect(state(r, 'Route')).toMatchObject({ result: '1 stop, no link shortener. The website refused our check (403), so we can’t tell whether it sends people on', state: 'info' });
+  });
+
+  it('a shortener that shows no destination is not called safe', () => {
+    const r = buildResult(new URL('https://is.gd/abc'), route([hop('https://is.gd/abc', 200)]), 6000, { listed: new Set() });
+    expect(r.level).toBe('careful');
+    expect(r.reasons[0]?.text).toBe('This link shortener didn’t show where the link goes, so we can’t check the real website.');
+    expect(state(r, 'Route')).toMatchObject({ result: '1 stop, ending at a link shortener', state: 'warn' });
+    expect(buildResult(new URL('https://bitly.com/'), route([hop('https://bitly.com/', 200)]), 6000).level).toBe('safe');
+  });
+
+  it('an email address after the # and a computer’s number as a name are strong signs', () => {
+    const mail = buildResult(new URL('https://files.example/doc#sam%40shop.example'), route([hop('https://files.example/doc', 200)]), 3000);
+    expect(mail.reasons.map((x) => x.text)).toEqual(['The link carries an email address at the end. Fake sign-in pages use it to fill in your name.']);
+    expect(() => buildResult(new URL('https://files.example/doc#100%'), route([hop('https://files.example/doc', 200)]), 3000)).not.toThrow();
+    const ip = buildResult(new URL('https://pay-124-198-132-135.example/'), route([hop('https://pay-124-198-132-135.example/', 200)]), 3000);
+    expect(ip.level).toBe('careful');
+    expect(state(ip, 'Address')).toMatchObject({ state: 'warn' });
   });
 });

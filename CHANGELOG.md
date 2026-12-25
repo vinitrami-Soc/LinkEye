@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Links hidden inside links:** a scam address wrapped in a Google, Facebook, YouTube, Outlook, LinkedIn or Bing
+  link is now found and followed. Before, it could end as "Looks safe".
+- **Rules tested on real data:** on phishing sites it had never seen, 7 times as many are called "Likely scam";
+  false warnings on popular UK websites fell from 1.14% to 0.23% (`docs/ACCURACY.md`).
+- **Where the link starts:** a scam page that sends our check on to the real website no longer looks safe.
+- **Fixed false alarms:** government services on `service.gov.uk` called free hosting, Estonian websites read as
+  EE, and names in other languages called look-alikes.
+- **"Royal Mail’s own website":** the result says so when an address really is the brand's.
+- **50 brands,** and a new sign in the message: being told to reply or copy the link to make it work.
 - **Found by search engines:** every page names its own address (canonical), About and Privacy get a link
   preview, a sitemap lists the three pages, the home page carries WebSite data, and a wrong address shows a
   LinkEye "not found" page that search engines skip.
@@ -13,7 +22,7 @@
   including the day the website was registered and the time of the check.
 - **Signs in the message:** pressure tricks in a pasted text (a deadline, a small fee, a threat) are
   pointed out, apart from the verdict.
-- **34 brands:** TfL and ULEZ, the Dartford Crossing, the Post Office, Tesco, Vodafone, EE, O2 and BT added.
+- **More brands:** TfL and ULEZ, the Dartford Crossing, the Post Office, Tesco, Vodafone, EE, O2 and BT added.
 - **Fewer false alarms:** a website a few months old with nothing else wrong, and an http site that
   refuses the check, no longer get "Be careful".
 

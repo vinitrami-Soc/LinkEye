@@ -116,4 +116,5 @@ Rules:
 | S14 | 11 redirects in a row | stopped as `too-many-hops` after 10 |
 | S15 | A hop that never answers | `timeout`, total under 8 s |
 | S16 | Real network path: `http://localhost/` through the production request function | our block error, never `ECONNREFUSED` |
+| S18 | A link hidden inside an address (`google.com/url?q=http://169.254.169.254/`) | refused before any request; hidden links count towards the hop limit |
 | S17 | Response body is never read | the fake server's body stream is not consumed |

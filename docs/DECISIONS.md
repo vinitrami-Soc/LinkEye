@@ -393,3 +393,23 @@ on a phone.
   manifest, WebMCP) is "still under development" in Lighthouse's own words and is not acted on.
 - **Real phones.** Can't be done from here: the owner runs the checklist in PROGRESS on an Android phone
   (Chrome) and an iPhone (Safari) before launch.
+
+## D-014: Rules chosen by measurement, and hidden links followed
+
+Decided 2026-12-25. The owner asked for improvements without naming any, so the engine was tested the way an
+attacker and an ordinary visitor would use it, then on real lists. Method, numbers and limits: `docs/ACCURACY.md`.
+
+- **Links hidden inside links are followed** (`server/hidden.ts`). The same scam link was "Likely scam" bare and
+  "Looks safe" in 6 of 6 wrappers on the live site. SANS ISC found redirects in a little over 21% of the phishing it
+  analysed in early 2026 ([diary](https://isc.sans.edu/diary/32870)). Only the address is read, the page still is not.
+- **Data moved to `server/brands.ts`**: 50 brands with the addresses they use, words scams add, open hosts,
+  shorteners, endings. The Public Suffix List's private section no longer means "free hosting": it holds
+  `service.gov.uk`, so real tax and vehicle services were described as sites anyone can make.
+- **"X’s own website"** is said only for domains the brand alone controls, and never changes a verdict.
+- **Not used:** popularity as proof of honesty. Copies such as Roblox's name on other countries' endings are in
+  Chrome's top million.
+- **Data sources:** OpenPhish community feed (non-commercial use) and CrUX top lists, read on 2026-12-25, kept out
+  of the repository. No new dependency.
+- **A sixth sign in the message:** being told to reply or copy the link so it works, which turns off the iPhone's
+  protection against links from strangers
+  ([BleepingComputer](https://www.bleepingcomputer.com/news/security/phishing-texts-trick-apple-imessage-users-into-disabling-protection/)).

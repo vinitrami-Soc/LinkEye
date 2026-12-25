@@ -16,6 +16,7 @@
     "test:e2e": "playwright test",
     "og": "npm run build && node scripts/render-og.mjs",
     "icons": "node scripts/render-icons.mjs",
+    "accuracy": "node scripts/measure-accuracy.mjs",
     "test": "vitest run",
     "test:ssrf": "vitest run tests/unit/ssrf.test.ts",
     "lint": "biome lint server api src tests",

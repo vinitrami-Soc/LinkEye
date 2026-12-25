@@ -3,72 +3,10 @@
 // Brand names appear here as plain text only (CLAUDE.md: no logos).
 import { domainToUnicode } from 'node:url';
 import { getDomain, parse } from 'tldts';
-
-interface Brand {
-  name: string;
-  /** Words that name the brand in an address. Names under 8 letters only match as a whole word. */
-  keys: string[];
-  /** Registrable domains (or public suffixes) the brand really uses. Never a warning on these. */
-  real: string[];
-}
-
-const BRANDS: Brand[] = [
-  { name: 'Royal Mail', keys: ['royalmail', 'royal-mail'], real: ['royalmail.com', 'royalmail.co.uk', 'royalmailgroup.com', 'parcelforce.com'] },
-  { name: 'Evri', keys: ['evri', 'myhermes'], real: ['evri.com', 'myhermes.co.uk'] },
-  { name: 'DPD', keys: ['dpd'], real: ['dpd.co.uk', 'dpd.com', 'dpdlocal.co.uk', 'dpdgroup.com'] },
-  { name: 'DHL', keys: ['dhl'], real: ['dhl.com', 'dhl.co.uk', 'dhl.de', 'dhlparcel.co.uk'] },
-  { name: 'Parcelforce', keys: ['parcelforce'], real: ['parcelforce.com', 'royalmail.com'] },
-  { name: 'Yodel', keys: ['yodel'], real: ['yodel.co.uk'] },
-  { name: 'GOV.UK', keys: ['govuk', 'gov-uk'], real: ['gov.uk'] },
-  { name: 'HMRC', keys: ['hmrc'], real: ['gov.uk'] },
-  { name: 'DVLA', keys: ['dvla'], real: ['gov.uk'] },
-  { name: 'NHS', keys: ['nhs'], real: ['nhs.uk', 'nhs.net'] },
-  { name: 'TV Licensing', keys: ['tvlicensing', 'tv-licensing', 'tvlicence'], real: ['tvlicensing.co.uk'] },
-  { name: 'Barclays', keys: ['barclays'], real: ['barclays.co.uk', 'barclays.com', 'barclays.net', 'barclaycard.co.uk'] },
-  { name: 'HSBC', keys: ['hsbc'], real: ['hsbc.co.uk', 'hsbc.com', 'hsbcnet.com', 'hsbc.uk'] },
-  { name: 'Lloyds', keys: ['lloyds', 'lloydsbank'], real: ['lloydsbank.com', 'lloyds.com', 'lloydsbank.co.uk', 'lloydsbankinggroup.com'] },
-  { name: 'NatWest', keys: ['natwest'], real: ['natwest.com', 'natwestgroup.com', 'natwest.co.uk'] },
-  { name: 'Santander', keys: ['santander'], real: ['santander.co.uk', 'santander.com'] },
-  { name: 'Halifax', keys: ['halifax'], real: ['halifax.co.uk', 'halifax-online.co.uk'] },
-  { name: 'Nationwide', keys: ['nationwide'], real: ['nationwide.co.uk'] },
-  { name: 'Monzo', keys: ['monzo'], real: ['monzo.com', 'monzo.me'] },
-  { name: 'Starling', keys: ['starlingbank'], real: ['starlingbank.com'] },
-  { name: 'Revolut', keys: ['revolut'], real: ['revolut.com', 'revolut.me'] },
-  { name: 'PayPal', keys: ['paypal'], real: ['paypal.com', 'paypal.me', 'paypal.co.uk', 'paypalobjects.com', 'paypal-community.com'] },
-  {
-    name: 'Amazon',
-    keys: ['amazon'],
-    real: ['amazon.co.uk', 'amazon.com', 'amazon.de', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.ca', 'amazon.in', 'amazonaws.com', 'amazon-adsystem.com', 'media-amazon.com', 'ssl-images-amazon.com', 'amazon.jobs'],
-  },
-  { name: 'Apple', keys: ['apple', 'icloud'], real: ['apple.com', 'icloud.com', 'apple-cloudkit.com', 'mzstatic.com', 'icloud-content.com', 'apple.news'] },
-  {
-    name: 'Microsoft',
-    keys: ['microsoft', 'outlook', 'office365'],
-    real: ['microsoft.com', 'microsoftonline.com', 'live.com', 'outlook.com', 'office.com', 'office365.com', 'microsoft365.com', 'sharepoint.com', 'onmicrosoft.com', 'msn.com', 'bing.com', 'azure.com', 'xbox.com', 'skype.com'],
-  },
-  { name: 'Netflix', keys: ['netflix'], real: ['netflix.com', 'netflix.net'] },
-  // Added 2026-12-01 (docs/DECISIONS.md D-012): road charges, the Post Office, Tesco and the big mobile and
-  // broadband networks, all named in UK scam-text warnings. Names that are everyday words (Three, Sky) or
-  // places (Dartford alone) are left out: they would flag honest sites.
-  { name: 'TfL', keys: ['tfl', 'ulez'], real: ['tfl.gov.uk'] },
-  { name: 'Dartford Crossing', keys: ['dartcharge', 'dart-charge', 'dartfordcrossing', 'dartford-crossing'], real: ['gov.uk'] },
-  { name: 'Post Office', keys: ['postoffice', 'post-office'], real: ['postoffice.co.uk'] },
-  { name: 'Tesco', keys: ['tesco', 'clubcard'], real: ['tesco.com', 'tescobank.com'] },
-  { name: 'Vodafone', keys: ['vodafone'], real: ['vodafone.co.uk', 'vodafone.com'] },
-  { name: 'EE', keys: ['ee'], real: ['ee.co.uk'] },
-  { name: 'O2', keys: ['o2'], real: ['o2.co.uk', 'virginmediao2.co.uk'] },
-  { name: 'BT', keys: ['bt'], real: ['bt.com'] },
-];
+import { BRANDS, type Brand, EVERYDAY, LURES, OPEN_HOSTS, REDIRECT_SITES, RISKY_TLDS, SHORTENERS, SUBJECT_SITES } from './brands.js';
 
 /** How many brands the name and look-alike checks watch, for the "What we checked" list. */
 export const BRAND_COUNT = BRANDS.length;
-
-const SHORTENERS = new Set([
-  'bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'ow.ly', 'is.gd', 'v.gd', 'cutt.ly', 'rb.gy', 'shorturl.at', 'tiny.cc',
-  'rebrand.ly', 'buff.ly', 't.ly', 's.id', 'lnkd.in', 'bit.do', 'shorturl.com', 'qrco.de', 'tiny.one', 'urlz.fr', 'goo.su',
-]);
-
-const RISKY_TLDS = ['top', 'xyz', 'zip', 'mov', 'click', 'icu', 'cfd', 'sbs', 'buzz', 'rest'];
 
 // A small slice of Unicode UTS #39 confusables: letters that pass for Latin ones, and digit swaps.
 const CONFUSABLE: Record<string, string> = {
@@ -77,7 +15,9 @@ const CONFUSABLE: Record<string, string> = {
 };
 
 function skeleton(label: string): string {
-  return [...label.toLowerCase()].map((c) => CONFUSABLE[c] ?? c).join('').replace(/rn/g, 'm').replace(/vv/g, 'w');
+  // Accents come off first (natwést), then look-alike letters and digits are read as the letters they imitate.
+  const plain = label.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  return [...plain].map((c) => CONFUSABLE[c] ?? c).join('').replace(/rn/g, 'm').replace(/vv/g, 'w');
 }
 
 function bare(host: string): string {
@@ -98,11 +38,21 @@ export function icannDomain(host: string): string | null {
   return getDomain(h) ?? null;
 }
 
-/** The platform's own domain when the site is one of many hosted on it (pages.dev, github.io), else null. */
-export function hostingPlatform(host: string): string | null {
+/** The shared domain when the site is one of many under it (pages.dev, uk.com, service.gov.uk), else null. */
+export function sharedDomain(host: string): string | null {
   const own = registrable(host);
-  const platform = icannDomain(host);
-  return own && platform && own !== platform ? platform : null;
+  const shared = icannDomain(host);
+  return own && shared && own !== shared ? shared : null;
+}
+
+/** The hosting service when the site is on one where anyone can put up a page in minutes, else null. */
+export function openHost(host: string): string | null {
+  const labels = bare(host).replace(/^www\./, '').split('.');
+  for (let i = 1; i < labels.length - 1; i++) {
+    const parent = labels.slice(i).join('.');
+    if (OPEN_HOSTS.has(parent)) return parent;
+  }
+  return null;
 }
 
 export function isIpHost(host: string): boolean {
@@ -114,11 +64,28 @@ export function isShortener(host: string): boolean {
   return domain !== null && SHORTENERS.has(domain);
 }
 
+/** A shortener, or a well-known site's redirect page: it passes people on and says nothing about where to. */
+export function passesOn(host: string): boolean {
+  const domain = registrable(host);
+  return domain !== null && (SHORTENERS.has(domain) || REDIRECT_SITES.has(domain) || /^google\.[a-z.]{2,6}$/.test(domain));
+}
+
+/**
+ * True when a label could pass for English: it mixes English letters with Greek or Cyrillic ones, or is written
+ * wholly in letters that look English. Ordinary words in another language can't be mistaken, so they pass.
+ */
 export function scriptWarning(host: string): boolean {
+  return domainToUnicode(bare(host)).split('.').some((label) => {
+    if (!/[\u0370-\u03ff\u0400-\u04ff]/.test(label)) return false;
+    return /[a-z]/i.test(label) || /^[\x20-\x7e]+$/.test(skeleton(label));
+  });
+}
+
+/** A computer's number or factory name used as a website name (124-198-132-135.sslip.io, vmi3863863.…). */
+export function serverName(host: string): boolean {
   const h = bare(host);
-  if (h.split('.').some((label) => label.startsWith('xn--'))) return true;
-  const text = domainToUnicode(h);
-  return /[a-z]/i.test(text) && /[Ͱ-ϿЀ-ӿ]/.test(text);
+  if (/^(vmi?|srv|ns|cr|vps-?)\d{5,}\./.test(h)) return true;
+  return [...h.matchAll(/(?<!\d)(\d{1,3})[-.](\d{1,3})[-.](\d{1,3})[-.](\d{1,3})(?!\d)/g)].some((m) => m.slice(1).every((n) => Number(n) < 256));
 }
 
 export function riskyTld(host: string): string | null {
@@ -126,32 +93,56 @@ export function riskyTld(host: string): string | null {
   return RISKY_TLDS.includes(tld) ? `.${tld}` : null;
 }
 
+const owns = (list: string[] | undefined, domain: string, suffix: string) => (list ?? []).filter((r) => domain === r || domain.endsWith(`.${r}`) || suffix === r);
+
 function isReal(brand: Brand, domain: string, suffix: string): boolean {
-  return brand.real.some((r) => domain === r || domain.endsWith(`.${r}`) || suffix === r);
+  return owns(brand.real, domain, suffix).length > 0 || owns(brand.also, domain, suffix).length > 0;
 }
 
-function words(text: string): string[] {
-  return text.split(/[.\-_]/).filter(Boolean);
+/** "Royal Mail’s own website" when the address really is the brand's own, else null. */
+export function ownSite(host: string): string | null {
+  const info = parse(bare(host));
+  const domain = info.domain;
+  if (info.isIp || !domain) return null;
+  const best = BRANDS.flatMap((brand) => owns(brand.real, domain, info.publicSuffix ?? '').map((r) => ({ brand, r }))).sort((a, b) => b.r.length - a.r.length)[0];
+  return best ? (best.brand.own ?? `${best.brand.name}’s own website`) : null;
 }
 
-/** Exactly one letter swapped, same length (barclaya for barclays). Deletions are left out on purpose:
- *  they match too many unrelated real words (revolt, cloud, floyds). */
-function oneSwap(a: string, b: string): boolean {
-  if (a.length !== b.length || a === b) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
-  return diff === 1;
+const LURE = new Set(LURES);
+const LURE_RUN = new RegExp(`^(?:${LURES.join('|')})+$`);
+
+/** One small slip apart: a letter changed, swapped with its neighbour, missing or added. Long names allow two. */
+function nearly(a: string, b: string): boolean {
+  const max = b.length >= 12 ? 2 : 1;
+  if (a === b || EVERYDAY.has(a) || Math.abs(a.length - b.length) > max) return false;
+  const at = (row: number[], j: number) => row[j] ?? Number.POSITIVE_INFINITY;
+  let before: number[] = [];
+  let last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1];
+      let v = Math.min(at(last, j) + 1, at(row, j - 1) + 1, at(last, j - 1) + (same ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, at(before, j - 2) + 1);
+      row.push(v);
+    }
+    before = last;
+    last = row;
+  }
+  return at(last, b.length) <= max;
 }
 
 export interface BrandHit {
   brand: string;
   /**
-   * decoy: the brand's real address written in front of another website (royalmail.com.evil.example).
-   * lookalike: letters from another alphabet or digit swaps spell the brand (paypa1, pаypal).
-   * name: the brand's name inside someone else's address (evri-redelivery.com, royalmail.zendesk.com).
-   * typo: one letter different from the brand's name (barclaya).
+   * decoy: the brand's real address written in front of another website (royalmail.com.evil.example, or
+   * royalmail.com-fee.example).
+   * lookalike: letters from another alphabet, accents or digit swaps spell the brand (paypa1, pаypal).
+   * lure: the brand's name with a word scams add (evri-redelivery.com, facebooklogin.example).
+   * name: the brand's name inside someone else's address (royalmail.zendesk.com).
+   * typo: one small slip from the brand's name (barclaya, whastapp).
    */
-  kind: 'decoy' | 'lookalike' | 'name' | 'typo';
+  kind: 'decoy' | 'lookalike' | 'lure' | 'name' | 'typo';
 }
 
 /** A brand named or imitated in an address the brand does not own. Strongest match first. */
@@ -162,31 +153,41 @@ export function brandCheck(host: string): BrandHit | null {
   const domain = info.domain;
   const suffix = parse(h).publicSuffix ?? '';
   const label = domainToUnicode(info.domainWithoutSuffix ?? '').toLowerCase();
-  const hostText = domainToUnicode(h);
-  const before = h.slice(0, h.length - domain.length);
+  // The ending is not part of the name: .ee is Estonia, not EE.
+  const body = domainToUnicode(h.slice(0, h.length - suffix.length - 1));
   const others = BRANDS.filter((b) => !isReal(b, domain, suffix));
 
   // The longest copied address names the brand: tfl.gov.uk is TfL's, though gov.uk is HMRC's too.
   const copied = others
-    .flatMap((brand) => brand.real.filter((r) => r.includes('.') && (before.startsWith(`${r}.`) || before.includes(`.${r}.`))).map((r) => ({ brand, r })))
+    .flatMap((brand) => [...brand.real, ...(brand.also ?? [])].filter((r) => r.includes('.') && (`.${h}`.includes(`.${r}-`) || `.${h.slice(0, h.length - domain.length)}`.includes(`.${r}.`))).map((r) => ({ brand, r })))
     .sort((a, b) => b.r.length - a.r.length)[0];
   if (copied) return { brand: copied.brand.name, kind: 'decoy' };
+
   const sk = skeleton(label);
   for (const brand of others) {
-    for (const key of brand.keys.filter((k) => k.length >= 5)) {
-      if (label !== sk && (sk === key || sk.includes(key))) return { brand: brand.name, kind: 'lookalike' };
-    }
+    // The name must appear only once the letters are read as their look-alikes: "apple855" is not a disguise.
+    if (brand.keys.some((k) => k.length >= 5 && sk.includes(k) && !label.includes(k))) return { brand: brand.name, kind: 'lookalike' };
   }
-  for (const brand of others) {
-    for (const key of brand.keys) {
-      if (key.length >= 8 ? hostText.includes(key) : words(hostText).includes(key)) return { brand: brand.name, kind: 'name' };
-    }
-  }
-  for (const brand of others) {
-    // 7 letters or more: a one-letter change to a shorter name is usually just another real word (floyds).
-    for (const key of brand.keys.filter((k) => k.length >= 7)) {
-      if (words(sk).some((w) => oneSwap(w, key))) return { brand: brand.name, kind: 'typo' };
-    }
+  if (SUBJECT_SITES.has(domain)) return null;
+
+  // "netflix2024" names Netflix: digits at the ends come off longer words, while "o2" keeps its own.
+  const parts = body.split(/[.\-_]/).filter(Boolean);
+  const words = [...new Set([...parts, ...parts.map((w) => w.replace(/^\d+|\d+$/g, '')).filter((w) => w.length > 2)])];
+  const lured = words.some((w) => LURE.has(w) || LURE_RUN.test(w));
+  const named = others.flatMap((brand): BrandHit[] => {
+    const joined = brand.keys.some((k) => words.some((w) => w.length > k.length && ((w.startsWith(k) && LURE_RUN.test(w.slice(k.length))) || (k.length > 2 && w.endsWith(k) && LURE_RUN.test(w.slice(0, -k.length))))));
+    const word = brand.keys.some((k) => words.includes(k) || (k.includes('-') && body.includes(k)));
+    const inside = !brand.common && brand.keys.some((k) => k.length >= 8 && body.includes(k));
+    const paired = joined || (lured && (word || inside));
+    if (paired && !brand.common) return [{ brand: brand.name, kind: 'lure' }];
+    return paired || word && !brand.common || inside ? [{ brand: brand.name, kind: 'name' }] : [];
+  });
+  const hit = named.find((n) => n.kind === 'lure') ?? named[0];
+  if (hit) return hit;
+
+  // 7 letters or more: a slip in a shorter name is usually just another real word (floyds).
+  for (const brand of others.filter((b) => !b.common)) {
+    if (brand.keys.some((k) => k.length >= 7 && words.some((w) => nearly(skeleton(w), k)))) return { brand: brand.name, kind: 'typo' };
   }
   return null;
 }

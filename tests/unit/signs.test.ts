@@ -22,6 +22,15 @@ describe('signs in the message itself', () => {
     ]);
   });
 
+  // iPhones switch off links in texts from strangers; replying, or copying the link out, switches them back on.
+  it('asks you to switch the link back on', () => {
+    const say = (m: string) => `It tells you how to make the link work: “${m}”. iPhones switch off links from strangers to protect you, and this turns that off.`;
+    expect(messageSigns('Your parcel is held. https://a.example (Please reply Y, then exit the text message and open it again to activate the link)')).toContain(say('reply Y, then exit the text message and open it again to activate the link'));
+    expect(messageSigns('Pay your toll: https://a.example or copy the link to your Safari browser')).toContain(say('copy the link to your Safari browser'));
+    expect(messageSigns('Reply YES to confirm your dentist appointment on Tuesday, or call us.')).toEqual([]);
+    expect(messageSigns('Reply 1 for more information.')).toEqual([]);
+  });
+
   it('an ordinary message has no signs', () => {
     expect(messageSigns('Hi Mum, the parcel arrived today. Tracking: https://www.royalmail.com/track-your-item')).toEqual([]);
     expect(messageSigns('Your Tesco order will arrive today between 2pm and 4pm.')).toEqual([]);

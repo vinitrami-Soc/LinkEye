@@ -2,12 +2,15 @@
 // back through checkUrl, and the connection itself goes through guardedLookup (THREAT-MODEL T1, T2).
 import type { StopReason } from '../src/model.js';
 import { BlockedError, checkUrl } from './guard.js';
+import { hiddenLink } from './hidden.js';
 import type { Fetcher, HopAnswer } from './request.js';
 
 export interface RawHop {
   url: URL;
   /** HTTP status, or null when the hop was refused or did not answer. */
   status: number | null;
+  /** The page did not redirect, but its address carries another link, which is the next hop. */
+  hides?: boolean;
 }
 
 export interface FollowResult {
@@ -65,8 +68,14 @@ export async function follow(start: URL, opts: FollowOptions): Promise<FollowRes
       hops.push({ url, status: null });
       return { hops, stopped: classify(err, hopSignal) };
     }
+    if (!REDIRECTS.has(answer.status) || !answer.location) {
+      const inner = hiddenLink(url);
+      hops.push(inner ? { url, status: answer.status, hides: true } : { url, status: answer.status });
+      if (!inner) return { hops, stopped: null };
+      url = withoutCredentials(inner);
+      continue;
+    }
     hops.push({ url, status: answer.status });
-    if (!REDIRECTS.has(answer.status) || !answer.location) return { hops, stopped: null };
     let next: URL;
     try {
       next = new URL(answer.location, url);
