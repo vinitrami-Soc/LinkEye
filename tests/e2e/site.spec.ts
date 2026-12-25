@@ -30,10 +30,10 @@ const scam: LinkResult = {
   next: ['Don’t open it, and don’t reply.', 'Expecting something from Evri? Use its app if you have it, or type evri.com yourself.', 'Forward a scam text to 7726. It’s free in the UK, and helps phone networks block the sender. Then delete it.', 'Already typed in card or bank details? Call your bank now: dial 159, or the number on your card.'],
   checks: [
     { label: 'Real website', result: 'parcel-help.example', source: 'Public Suffix List', state: 'info' },
-    { label: 'Registered', result: '26 November 2026, 5 days ago', source: 'The registry’s record (RDAP)', state: 'warn' },
+    { label: 'Registered', result: '26 November 2026, 5 days ago, through Example Registrar Ltd', source: 'The registry’s record (RDAP)', state: 'warn' },
     { label: 'Malware list', result: 'Couldn’t check this time', source: 'URLhaus (abuse.ch), asked during this check', state: 'unknown' },
     { label: 'Brand names', result: 'Pretends to be Evri', source: 'LinkEye’s brand list', state: 'danger' },
-    { label: 'Encryption', result: 'The last page uses https', source: 'The website’s own answer', state: 'ok' },
+    { label: 'Encryption', result: 'Uses https, with a certificate from Example CA, valid until 24 February 2027', source: 'The website’s own answer', state: 'info' },
   ],
 };
 const safe: LinkResult = {

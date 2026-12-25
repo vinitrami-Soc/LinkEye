@@ -88,6 +88,11 @@ export function serverName(host: string): boolean {
   return [...h.matchAll(/(?<!\d)(\d{1,3})[-.](\d{1,3})[-.](\d{1,3})[-.](\d{1,3})(?!\d)/g)].some((m) => m.slice(1).every((n) => Number(n) < 256));
 }
 
+/** What the address ends in, as registries sell it: ".co.uk", ".top". */
+export function ending(host: string): string {
+  return `.${parse(bare(host)).publicSuffix ?? ''}`;
+}
+
 export function riskyTld(host: string): string | null {
   const tld = bare(host).split('.').at(-1) ?? '';
   return RISKY_TLDS.includes(tld) ? `.${tld}` : null;

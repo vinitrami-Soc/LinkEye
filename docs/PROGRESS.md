@@ -319,4 +319,18 @@ sitemap, no structured data, About and Privacy without a link preview, no 404 pa
 - Review found two more faults, both fixed with tests: an empty result after a message then plain text, and "couldn't
   check" said of a bare number that has no name to ask about.
 - Checks: unit 371, SSRF 101, e2e 60, contrast and build pass; lint has the 23 old warnings.
-- Not checked yet: Quad9 from Vercel itself. Here it ran through this container's proxy, in 0.7 s.
+- Quad9 from Vercel itself: checked on the live site after the release. It answers, and blocks its own test address.
+
+## 2026-12-25: "What we checked" says something about this link
+
+- The owner said the report's answers were blank. On the live site BBC, GitHub and Flipkart got six of eight lines word
+  for word the same, because a clean check only said that nothing was found.
+- Each line now names the website and what is known about it, from answers the server already received: the registrar
+  (RDAP), malware links ever recorded on the host (URLhaus), the ending, the last answer, and the certificate's issuer
+  and last day. Nothing new is sent anywhere. The verdict rules did not change, and the accuracy numbers did not move.
+- https is now a fact (blue), not "No problem found" (green): scam websites have certificates too.
+- Fixed on the way: an address with look-alike letters was told "no mixed alphabets" on the Address line; a malware
+  answer about other hosts only was read as an answer about this one. Both have tests.
+- Ponytail review: no new dependency, option or request; the layout is untouched.
+- Checks: unit 378, SSRF 101, e2e 60, contrast and build pass; lint has the 23 old warnings. The certificate was read
+  over a real TLS connection to a local server; an untrusted one is still refused.

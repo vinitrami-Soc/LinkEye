@@ -8,13 +8,14 @@ import { MESSAGE_STEPS } from './next.js';
 import type { Registration } from './rdap.js';
 import { messageSigns } from './signs.js';
 import type { Fetcher } from './request.js';
+import type { Malware } from './urlhaus.js';
 import { buildResult, lastWebStop } from './verdict.js';
 
 export interface Deps {
   fetcher: Fetcher;
   age: (domain: string, signal: AbortSignal) => Promise<Registration | null>;
-  /** The `href`s of these links that a list of known malware links has on it right now; null when it couldn't be checked. */
-  listed: (urls: URL[], signal: AbortSignal) => Promise<Set<string> | null>;
+  /** What a list of known malware links says about these links and their hosts; null when it couldn't be checked. */
+  listed: (urls: URL[], signal: AbortSignal) => Promise<Malware | null>;
   /** Which live lists of dangerous websites block each of these names right now, and which could be asked. */
   blocked: (hosts: string[], signal: AbortSignal) => Promise<Map<string, Blocks>>;
   maxHops: number;
@@ -51,14 +52,14 @@ async function inspectOne(start: URL, deps: Deps, signal: AbortSignal): Promise<
     const last = lastWebStop(r).url.hostname;
     const moved = registrable(start.hostname) !== registrable(last) && !passesOn(start.hostname) && r.stopped !== 'blocked';
     const [end, begin] = await Promise.all([r.stopped === 'blocked' ? null : age(last), moved ? age(start.hostname) : null]);
-    return buildResult(start, r, end?.days ?? null, { registered: end?.date ?? null, startAgeDays: begin?.days ?? null, listed: await listed, blocks: await blocks });
+    return buildResult(start, r, end?.days ?? null, { registered: end?.date ?? null, registrar: end?.registrar ?? null, startAgeDays: begin?.days ?? null, listed: await listed, blocks: await blocks });
   };
 
   // A page that only carries another link is still the page the visitor lands on, unless it exists to pass people
   // on (google.com/url). So it is judged as an end of its own, and the worse of the two answers is shown.
   const results = [await judge(route)];
   for (const [i, h] of [...route.hops.entries()].reverse()) {
-    if (h.hides && !passesOn(h.url.hostname)) results.push(await judge({ hops: [...route.hops.slice(0, i), { url: h.url, status: h.status }], stopped: null }));
+    if (h.hides && !passesOn(h.url.hostname)) results.push(await judge({ hops: [...route.hops.slice(0, i), { url: h.url, status: h.status, cert: h.cert }], stopped: null }));
   }
   return results.reduce((best, r) => (RANK[r.level] <= RANK[best.level] ? r : best));
 }

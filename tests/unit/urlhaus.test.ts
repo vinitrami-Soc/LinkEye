@@ -35,13 +35,13 @@ describe('known malware links from URLhaus', () => {
     const f = fakeFetch({ 'drop.example': [{ url: 'http://DROP.example/app.apk', url_status: 'online' }] });
     const hit = new URL('http://drop.example/app.apk');
     const miss = new URL('http://drop.example/other.apk');
-    expect(await makeUrlhausLookup('k', f.fetchImpl)([hit, miss], signal)).toEqual(new Set([hit.href]));
+    expect(await makeUrlhausLookup('k', f.fetchImpl)([hit, miss], signal)).toEqual({ links: new Set([hit.href]), reports: new Map([['drop.example', 1]]) });
   });
 
   // Seen on the real list on 2026-12-01: https://example.com/ is listed, offline, tagged "test".
   it('ignores entries that are no longer online', async () => {
     const f = fakeFetch({ 'example.com': [{ url: 'https://example.com/', url_status: 'offline' }] });
-    expect(await makeUrlhausLookup('k', f.fetchImpl)([new URL('https://example.com/')], signal)).toEqual(new Set());
+    expect(await makeUrlhausLookup('k', f.fetchImpl)([new URL('https://example.com/')], signal)).toMatchObject({ links: new Set() });
   });
 
   it('asks once per host, however many stops share it', async () => {
@@ -80,6 +80,13 @@ describe('known malware links from URLhaus', () => {
   it('a listing found on one host still counts when another host could not be asked', async () => {
     const f = fakeFetch({ 'drop.example': [{ url: 'http://drop.example/app.apk', url_status: 'online' }], 'down.example': new Response('busy', { status: 503 }) });
     const hit = new URL('http://drop.example/app.apk');
-    expect(await makeUrlhausLookup('k', f.fetchImpl)([new URL('https://down.example/'), hit], signal)).toEqual(new Set([hit.href]));
+    expect(await makeUrlhausLookup('k', f.fetchImpl)([new URL('https://down.example/'), hit], signal)).toMatchObject({ links: new Set([hit.href]) });
+  });
+
+  // The real answer for example.com on 2026-12-01: url_count "6" (a string), with only 2 entries sent.
+  it('gives the number of malware links ever recorded on each host', async () => {
+    const f = fakeFetch({ 'example.com': Response.json({ query_status: 'ok', url_count: '6', urls: [{ url: 'https://example.com/', url_status: 'offline' }] }) });
+    const answer = await makeUrlhausLookup('k', f.fetchImpl)([new URL('https://example.com/'), new URL('https://www.bbc.co.uk/')], signal);
+    expect(answer).toEqual({ links: new Set(), reports: new Map([['example.com', 6], ['www.bbc.co.uk', 0]]) });
   });
 });

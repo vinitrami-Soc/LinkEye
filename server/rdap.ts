@@ -6,10 +6,23 @@ const MAX_BYTES = 262_144;
 
 type Services = [string[], string[]][];
 
-/** When the registry says a domain was registered: the day (YYYY-MM-DD, UTC) and the whole days since. */
+/** When the registry says a domain was registered: the day (YYYY-MM-DD, UTC), the whole days since, and through whom. */
 export interface Registration {
   days: number;
   date: string;
+  registrar?: string | undefined;
+}
+
+type Entity = { roles?: string[]; vcardArray?: [string, [string, unknown, string, unknown][]] };
+
+/** The registrar's name from its contact card (jCard, RFC 7095: the "fn" line holds the full name). */
+function registrarName(entities: Entity[]): string | undefined {
+  try {
+    const name = entities.find((e) => e.roles?.includes('registrar'))?.vcardArray?.[1]?.find(([field]) => field === 'fn')?.[3];
+    return typeof name === 'string' && name.trim() ? name.trim() : undefined;
+  } catch {
+    return undefined; // A badly formed card must not cost us the date.
+  }
 }
 
 async function readJson(res: Response): Promise<unknown> {
@@ -45,11 +58,11 @@ export function makeAgeLookup(fetchImpl: typeof fetch = fetch, now: () => Date =
       const url = new URL(`domain/${encodeURIComponent(domain)}`, base.endsWith('/') ? base : `${base}/`);
       const res = await fetchImpl(url.href, { signal, redirect: 'error', headers: { accept: 'application/rdap+json' } });
       if (!res.ok) return null;
-      const events = ((await readJson(res)) as { events?: { eventAction?: string; eventDate?: string }[] }).events ?? [];
-      const registered = events.find((e) => e.eventAction === 'registration')?.eventDate;
+      const record = (await readJson(res)) as { events?: { eventAction?: string; eventDate?: string }[]; entities?: Entity[] };
+      const registered = record.events?.find((e) => e.eventAction === 'registration')?.eventDate;
       const when = registered ? Date.parse(registered) : Number.NaN;
       if (Number.isNaN(when)) return null;
-      return { days: Math.max(0, Math.floor((now().getTime() - when) / DAY)), date: new Date(when).toISOString().slice(0, 10) };
+      return { days: Math.max(0, Math.floor((now().getTime() - when) / DAY)), date: new Date(when).toISOString().slice(0, 10), registrar: registrarName(record.entities ?? []) };
     } catch {
       return null;
     }

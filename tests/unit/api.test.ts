@@ -6,7 +6,7 @@ import { makeLimiter } from '../../server/ratelimit.js';
 const deps: Deps = {
   fetcher: async (url) => (url.hostname === 'bit.ly' ? { status: 301, location: 'https://www.wikipedia.org/' } : { status: 200, location: null }),
   age: async () => ({ days: 9000, date: '2002-02-28' }),
-  listed: async () => new Set(),
+  listed: async () => ({ links: new Set(), reports: new Map() }),
   blocked: async () => new Map(),
   maxHops: 10,
   hopMs: 500,
@@ -41,7 +41,7 @@ describe('POST /api/inspect', () => {
 
   it('asks URLhaus about every stop, and a stop on its list makes the link a likely scam', async () => {
     const asked: string[] = [];
-    const spy: Deps = { ...deps, listed: async (urls) => { asked.push(...urls.map((u) => u.href)); return new Set(urls.filter((u) => u.hostname === 'www.wikipedia.org').map((u) => u.href)); } };
+    const spy: Deps = { ...deps, listed: async (urls) => { asked.push(...urls.map((u) => u.href)); return { links: new Set(urls.filter((u) => u.hostname === 'www.wikipedia.org').map((u) => u.href)), reports: new Map() }; } };
     const body = await (await handleInspect(post(JSON.stringify({ text: 'https://bit.ly/x' })), spy, makeLimiter())).json();
     expect(asked).toEqual(['https://bit.ly/x', 'https://www.wikipedia.org/']);
     expect(body.results[0].level).toBe('scam');
@@ -49,7 +49,7 @@ describe('POST /api/inspect', () => {
 
   it('never sends a private address or a non-web address to URLhaus', async () => {
     const asked: string[] = [];
-    const spy: Deps = { ...deps, listed: async (urls) => { asked.push(...urls.map((u) => u.href)); return new Set(); } };
+    const spy: Deps = { ...deps, listed: async (urls) => { asked.push(...urls.map((u) => u.href)); return { links: new Set(), reports: new Map() }; } };
     await handleInspect(post(JSON.stringify({ text: 'http://10.0.0.1/admin and http://intranet.internal/' })), spy, makeLimiter());
     expect(asked).toEqual([]);
   });

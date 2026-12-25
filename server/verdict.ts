@@ -1,10 +1,12 @@
 // Turns a followed route into what the page shows: a verdict, reasons in plain words (biggest first) and
 // every stop. Rules are the table in docs/SPEC.md. "Looks safe" is worded as "No red flags found".
+import { STATUS_CODES } from 'node:http';
 import type { Check, CheckState, Flag, Hop, HopKind, Level, LinkResult } from '../src/model.js';
-import { BRAND_COUNT, brandCheck, isIpHost, isShortener, openHost, ownSite, passesOn, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from './domain.js';
+import { BRAND_COUNT, brandCheck, ending, isIpHost, isShortener, openHost, ownSite, passesOn, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from './domain.js';
 import type { Blocks } from './blocklists.js';
 import type { FollowResult } from './follow.js';
 import { nextSteps } from './next.js';
+import type { Malware } from './urlhaus.js';
 
 const NOTES: Record<HopKind, string> = {
   start: 'Where the link starts.',
@@ -49,10 +51,12 @@ const ago = (days: number) => (days >= 365 ? `${plural(Math.floor(days / 365), '
 export interface Lookups {
   /** The day the registry says the last stop's domain was registered (YYYY-MM-DD), or null when unknown. */
   registered?: string | null;
+  /** The company it was registered through, as the registry names it. */
+  registrar?: string | null;
   /** Days since the first stop's domain was registered, when the link moved on to another website. */
   startAgeDays?: number | null;
-  /** The `href`s of stops that URLhaus lists as spreading malware right now; null when it couldn't be checked. */
-  listed?: ReadonlySet<string> | null;
+  /** What URLhaus says about the stops and their hosts; null when it couldn't be checked. */
+  listed?: Malware | null;
   /** What the live lists of dangerous websites said about each stop's name; null when they couldn't be asked. */
   blocks?: ReadonlyMap<string, Blocks> | null;
 }
@@ -71,7 +75,7 @@ export function lastWebStop(route: FollowResult): FollowResult['hops'][number] {
 
 export function buildResult(input: URL, route: FollowResult, ageDays: number | null, lookups: Lookups = {}): LinkResult {
   const last = route.hops.at(-1)!;
-  const listed = lookups.listed ?? new Set<string>();
+  const listed = lookups.listed?.links ?? new Set<string>();
   const finalHost = host(lastWebStop(route).url);
   const reached = route.stopped === null;
   const danger: string[] = [];
@@ -205,12 +209,24 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   const tricks: [CheckState, string][] = [];
   if (input.username || input.password) tricks.push(['danger', 'hides the real website behind an @']);
   if (isIpHost(finalHost) || isIpHost(startHost)) tricks.push(['danger', 'a bare number, not a named website']);
-  if (scriptWarning(finalHost) && brand?.kind !== 'lookalike') tricks.push(['warn', 'mixes letters from other alphabets']);
+  if (scriptWarning(finalHost)) tricks.push(['warn', 'mixes letters from other alphabets']);
   if (serverName(finalHost)) tricks.push(['warn', 'a computer’s number or factory name']);
   if (tld) tricks.push(['warn', `ends in ${tld}, common on scam websites`]);
   const trickText = tricks.map(([, t]) => t).join('; ');
   // These answers mean "not you", not "no page": a visitor's phone may be shown something else, or sent on.
-  const refused = reached && last.status !== null && [401, 403, 429, 503].includes(last.status) ? `. The website refused our check (${last.status}), so we can’t tell whether it sends people on` : '';
+  const refused = reached && last.status !== null && [401, 403, 429, 503].includes(last.status) ? `. ${host(last.url)} refused our check (${last.status}), so we can’t tell whether it sends people on` : '';
+  // Each answer names what it is about, so a clean result says something about this link (docs/SPEC.md).
+  const checkedNames = [...new Set(answers.map((a) => a.site))];
+  const names = [...new Set(route.hops.map((h) => host(h.url)))];
+  const either = (sites: string[]) => (sites.length > 2 ? `any of the ${sites.length} addresses on the way` : sites.join(' or '));
+  const known = new Map(route.hops.flatMap((h) => {
+    const n = lookups.listed?.reports.get(h.url.hostname);
+    return n === undefined ? [] : [[host(h.url), n] as const];
+  }));
+  const [worst, reports] = [...known].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  const answer = last.status === null ? '' : ` (${[last.status, STATUS_CODES[last.status]].filter(Boolean).join(' ')})`;
+  const path = names.length > 1 ? `${names[0]} to ${host(last.url)}${answer}` : route.hops.length > 1 ? `all on ${names[0]}${answer}` : `${names[0]} answered directly${answer}`;
+  const via = wrapped ? `one hidden inside a link to ${wrapped}` : silent ? 'ending at a link shortener' : hops.some((h) => h.kind === 'shortener') ? 'through a link shortener' : 'no link shortener';
   const checks: Check[] = [
     row('Real website', platform ? `${shown}, on ${platform}` : shown, 'Public Suffix List', 'info'),
     route.stopped === 'blocked'
@@ -223,16 +239,22 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
           ? row('Registered', 'No record: a bare number isn’t registered', 'The registry’s record (RDAP)', 'unknown')
           : ageDays === null
             ? row('Registered', 'Unknown: the registry didn’t say', 'The registry’s record (RDAP)', 'unknown')
-            : row('Registered', lookups.registered ? `${day(lookups.registered)}, ${ago(ageDays)}` : `${ago(ageDays)}`, 'The registry’s record (RDAP)', ageDays < 30 ? 'warn' : ageDays < 180 ? 'info' : 'ok'),
-    lookups.listed == null
-      ? row('Malware list', 'Couldn’t check this time', 'URLhaus (abuse.ch), asked during this check', 'unknown')
-      : row('Malware list', malware ? 'On the list as active right now' : 'Not on the list', 'URLhaus (abuse.ch), asked during this check', malware ? 'danger' : 'ok'),
+            : row('Registered', `${lookups.registered ? `${day(lookups.registered)}, ` : ''}${ago(ageDays)}${lookups.registrar ? `, through ${lookups.registrar}` : ''}`, 'The registry’s record (RDAP)', ageDays < 30 ? 'warn' : ageDays < 180 ? 'info' : 'ok'),
+    malware
+      ? row('Malware list', 'On the list as active right now', 'URLhaus (abuse.ch), asked during this check', 'danger')
+      : known.size === 0
+        ? row('Malware list', 'Couldn’t check this time', 'URLhaus (abuse.ch), asked during this check', 'unknown')
+        : reports
+          ? row('Malware list', `This exact link isn’t listed as active. ${reports.toLocaleString('en-GB')} malware link${reports === 1 ? '' : 's'} recorded on ${worst} over time`, 'URLhaus (abuse.ch), asked during this check', 'info')
+          : row('Malware list', `No malware reports for ${either([...known.keys()])}`, 'URLhaus (abuse.ch), asked during this check', 'ok'),
     row(
       'Phishing lists',
       blockedBy.length
         ? `Blocked by ${blockedBy.join(' and ')}`
         : asked.length
-          ? `Not blocked by ${asked.join(' or ')}${asked.length < LISTS.length ? `. Couldn’t ask ${LISTS.filter((l) => !asked.includes(l)).join(' or ')}` : ''}`
+          ? asked.length === LISTS.length
+            ? `Neither ${LISTS.join(' nor ')} blocks ${either(checkedNames)}`
+            : `${asked.join(' or ')} doesn’t block ${either(checkedNames)}. Couldn’t ask ${LISTS.filter((l) => !asked.includes(l)).join(' or ')}`
           : isIpHost(finalHost) && lookups.blocks
             ? 'Not asked: a bare number has no name to look up'
             : 'Couldn’t check this time',
@@ -245,10 +267,10 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
         ? row('Brand names', `Uses the name ${brand.brand}, but the website is ${shown}`, 'LinkEye’s brand list', 'warn')
         : brand?.kind === 'typo'
           ? row('Brand names', `A slip away from ${brand.brand}`, 'LinkEye’s brand list', 'warn')
-          : row('Brand names', own ? `This is ${own}` : `No borrowed name or look-alike of the ${BRAND_COUNT} brands we watch`, 'LinkEye’s brand list', 'ok'),
+          : row('Brand names', own ? `This is ${own}` : `No borrowed name or look-alike in ${finalHost}, checked against ${BRAND_COUNT} brands`, 'LinkEye’s brand list', 'ok'),
     row(
       'Address',
-      trickText ? trickText.charAt(0).toUpperCase() + trickText.slice(1) : 'No hidden @, bare number, mixed alphabets or scam-text ending',
+      trickText ? trickText.charAt(0).toUpperCase() + trickText.slice(1) : `Ends in ${ending(finalHost)}${riskyTld(finalHost) ? '' : ', not on our list of scam-text endings'}. No hidden @, bare number or mixed alphabets`,
       'How the address is written',
       tricks.some(([s]) => s === 'danger') ? 'danger' : tricks.length ? 'warn' : 'ok',
     ),
@@ -257,17 +279,17 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
       : route.stopped === 'scheme'
         ? row('Route', 'Tried to send you somewhere that isn’t a web page', 'Followed by LinkEye, one stop at a time', 'danger')
         : incomplete
-          ? row('Route', `Stopped after ${stops}: ${STOP_REASONS[route.stopped ?? '']}`, 'Followed by LinkEye, one stop at a time', 'warn')
+          ? row('Route', `Stopped at ${host(last.url)} after ${stops}: ${STOP_REASONS[route.stopped ?? '']}`, 'Followed by LinkEye, one stop at a time', 'warn')
           : row(
               'Route',
-              `${stops}, ${wrapped ? `one hidden inside a link to ${wrapped}` : silent ? 'ending at a link shortener' : hops.some((h) => h.kind === 'shortener') ? 'through a link shortener' : 'no link shortener'}${refused}`,
+              refused ? `${stops}, ${via}${refused}` : `${stops}: ${path}, ${via}`,
               'Followed by LinkEye, one stop at a time',
               hops.some((h) => h.kind === 'shortener') || bounces > 3 || silent ? 'warn' : wrapped || refused ? 'info' : 'ok',
             ),
     !reached
       ? row('Encryption', 'We didn’t reach the last page', 'The website’s own answer', 'unknown')
       : last.url.protocol === 'https:'
-        ? row('Encryption', 'The last page uses https', 'The website’s own answer', 'ok')
+        ? row('Encryption', last.cert ? `Uses https, with a certificate from ${last.cert.issuer}, valid until ${day(last.cert.until)}` : 'The last page uses https', 'The website’s own answer', 'info')
         : last.status !== null && last.status < 400
           ? row('Encryption', 'The last page is plain http, not encrypted', 'The website’s own answer', 'warn')
           : row('Encryption', 'No page was shown: the website refused our check', 'The website’s own answer', 'unknown'),

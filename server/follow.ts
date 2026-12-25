@@ -4,7 +4,7 @@ import type { StopReason } from '../src/model.js';
 import { passesOn, registrable } from './domain.js';
 import { BlockedError, checkUrl } from './guard.js';
 import { hiddenLink } from './hidden.js';
-import type { Fetcher, HopAnswer } from './request.js';
+import type { Certificate, Fetcher, HopAnswer } from './request.js';
 
 export interface RawHop {
   url: URL;
@@ -12,6 +12,7 @@ export interface RawHop {
   status: number | null;
   /** The page did not send us to another website, but its address carries another link, which is the next hop. */
   hides?: boolean;
+  cert?: Certificate | undefined;
 }
 
 export interface FollowResult {
@@ -78,11 +79,11 @@ export async function follow(start: URL, opts: FollowOptions): Promise<FollowRes
     // on to the link it carries, so staying on that website counts as not moving.
     const inner = !moves || (passesOn(url.hostname) && staysOn(url, moves)) ? hiddenLink(url) : null;
     if (inner) {
-      hops.push({ url, status: answer.status, hides: true });
+      hops.push({ url, status: answer.status, hides: true, cert: answer.cert });
       url = withoutCredentials(inner);
       continue;
     }
-    hops.push({ url, status: answer.status });
+    hops.push({ url, status: answer.status, cert: answer.cert });
     if (!moves) return { hops, stopped: null };
     let next: URL;
     try {

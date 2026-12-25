@@ -23,9 +23,20 @@ describe('domain age from RDAP', () => {
       'https://data.iana.org/rdap/dns.json': bootstrap,
       'https://rdap.example-registry.test/v1/domain/secure-login.com': {
         events: [{ eventAction: 'last changed', eventDate: '2026-11-29T00:00:00Z' }, { eventAction: 'registration', eventDate: '2026-11-28T09:00:00Z' }],
+        entities: [{ roles: ['abuse'] }, { roles: ['registrar'], vcardArray: ['vcard', [['version', {}, 'text', '4.0'], ['fn', {}, 'text', 'Example Registrar Ltd']]] }],
       },
     });
-    expect(await makeAgeLookup(f.fetchImpl, now)('secure-login.com', signal)).toEqual({ days: 2, date: '2026-11-28' });
+    expect(await makeAgeLookup(f.fetchImpl, now)('secure-login.com', signal)).toEqual({ days: 2, date: '2026-11-28', registrar: 'Example Registrar Ltd' });
+  });
+
+  it('a missing or badly formed registrar card never costs us the date', async () => {
+    for (const entities of [undefined, null, [{ roles: ['registrar'] }], [{ roles: ['registrar'], vcardArray: ['vcard', 'broken'] }], [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', '']]] }]]) {
+      const f = fakeFetch({
+        'https://data.iana.org/rdap/dns.json': bootstrap,
+        'https://rdap.example-registry.test/v1/domain/a.com': { events: [{ eventAction: 'registration', eventDate: '2026-11-28T09:00:00Z' }], entities },
+      });
+      expect(await makeAgeLookup(f.fetchImpl, now)('a.com', signal)).toEqual({ days: 2, date: '2026-11-28' });
+    }
   });
 
   // Found in the pre-launch audit: three links checked at once on a fresh instance each downloaded the list.

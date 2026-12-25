@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **What we checked, about this link:** each line now names the website and what is known about it: the registrar,
+  how many malware links were ever recorded there, its ending, what it answered, and who issued its certificate.
+  Before, honest websites got six of eight lines word for word the same.
 - **What to do now:** every result gives the next steps under the verdict: the real company's own address to type,
   7726 for the text, and 159 for the bank if it's too late.
 - **Live lists of dangerous websites:** each stop is checked against Cloudflare 1.1.1.2 and Quad9 during the check.

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { FollowResult } from '../../server/follow.js';
+import type { FollowResult, RawHop } from '../../server/follow.js';
 import { buildResult } from '../../server/verdict.js';
+import type { Malware } from '../../server/urlhaus.js';
 
-const hop = (href: string, status: number | null) => ({ url: new URL(href), status });
-const route = (hops: { url: URL; status: number | null }[], stopped: FollowResult['stopped'] = null): FollowResult => ({ hops, stopped });
+/** URLhaus answered, and has nothing on this link. */
+const clean: Malware = { links: new Set(), reports: new Map() };
+const hop = (href: string, status: number | null): RawHop => ({ url: new URL(href), status });
+const route = (hops: RawHop[], stopped: FollowResult['stopped'] = null): FollowResult => ({ hops, stopped });
 
 describe('verdict', () => {
   it('the Royal Mail sample is a likely scam, biggest reason first', () => {
@@ -90,7 +93,7 @@ describe('verdict', () => {
 
   // Found in review: a link that ends on tel: or another non-web address said "It got as far as ." with no name.
   it('a link that tries to leave the web names the last website it reached', () => {
-    const r = buildResult(new URL('https://a.example/x'), route([hop('https://a.example/x', 302), hop('tel:+447700900123', null)], 'scheme'), 4000, { listed: new Set() });
+    const r = buildResult(new URL('https://a.example/x'), route([hop('https://a.example/x', 302), hop('tel:+447700900123', null)], 'scheme'), 4000, { listed: clean });
     expect(r.level).toBe('scam');
     expect(r.summary).toBe('This link has strong signs of a scam. It got as far as a.example.');
     expect(r.domain).toBe('a.example');
@@ -101,7 +104,7 @@ describe('verdict', () => {
   // Scam pages often send a checker on to the real website ("cloaking"), so where the link starts counts too.
   describe('a link that starts somewhere else and ends on the real website', () => {
     const bounce = (start: string, startAge: number | null) =>
-      buildResult(new URL(`https://${start}/x`), route([hop(`https://${start}/x`, 302), hop('https://www.evri.com/', 200)]), 9000, { listed: new Set(), startAgeDays: startAge });
+      buildResult(new URL(`https://${start}/x`), route([hop(`https://${start}/x`, 302), hop('https://www.evri.com/', 200)]), 9000, { listed: clean, startAgeDays: startAge });
 
     it('a scam-shaped start is a reason to be careful, and says why', () => {
       const r = bounce('evri-redelivery.example', 4000);
@@ -191,7 +194,7 @@ describe('verdict', () => {
       new URL('https://bit.ly/apk'),
       route([hop('https://bit.ly/apk', 301), hop('http://drop.example/app.apk', 200)]),
       4000,
-      { listed: new Set(['http://drop.example/app.apk']) },
+      { listed: { links: new Set(['http://drop.example/app.apk']), reports: new Map() } },
     );
     expect(r.level).toBe('scam');
     expect(r.summary).toBe('This link is on a public list of links that spread malware. It ends up on drop.example.');
@@ -231,21 +234,22 @@ describe('what we checked', () => {
   const state = (r: ReturnType<typeof buildResult>, label: string) => r.checks?.find((c) => c.label === label);
 
   it('an honest site lists every check, each with its source', () => {
-    const r = buildResult(new URL('https://linkeye.vinitrami.co.in/'), route([hop('https://linkeye.vinitrami.co.in/', 200)]), 42, {
+    const r = buildResult(new URL('https://linkeye.vinitrami.co.in/'), route([{ ...hop('https://linkeye.vinitrami.co.in/', 200), cert: { issuer: 'Let’s Encrypt', until: '2027-03-14' } }]), 42, {
       registered: '2026-10-20',
-      listed: new Set(),
+      registrar: 'Example Registrar Ltd',
+      listed: { links: new Set(), reports: new Map([['linkeye.vinitrami.co.in', 0]]) },
       blocks: new Map([['linkeye.vinitrami.co.in', { by: [], asked: ['Cloudflare', 'Quad9'] }]]),
     });
     expect(r.registered).toBe('2026-10-20');
     expect(r.checks).toEqual([
       { label: 'Real website', result: 'vinitrami.co.in', source: 'Public Suffix List', state: 'info' },
-      { label: 'Registered', result: '20 October 2026, 42 days ago', source: 'The registry’s record (RDAP)', state: 'info' },
-      { label: 'Malware list', result: 'Not on the list', source: 'URLhaus (abuse.ch), asked during this check', state: 'ok' },
-      { label: 'Phishing lists', result: 'Not blocked by Cloudflare or Quad9', source: 'Cloudflare 1.1.1.2 and Quad9, asked during this check', state: 'ok' },
-      { label: 'Brand names', result: 'No borrowed name or look-alike of the 50 brands we watch', source: 'LinkEye’s brand list', state: 'ok' },
-      { label: 'Address', result: 'No hidden @, bare number, mixed alphabets or scam-text ending', source: 'How the address is written', state: 'ok' },
-      { label: 'Route', result: '1 stop, no link shortener', source: 'Followed by LinkEye, one stop at a time', state: 'ok' },
-      { label: 'Encryption', result: 'The last page uses https', source: 'The website’s own answer', state: 'ok' },
+      { label: 'Registered', result: '20 October 2026, 42 days ago, through Example Registrar Ltd', source: 'The registry’s record (RDAP)', state: 'info' },
+      { label: 'Malware list', result: 'No malware reports for linkeye.vinitrami.co.in', source: 'URLhaus (abuse.ch), asked during this check', state: 'ok' },
+      { label: 'Phishing lists', result: 'Neither Cloudflare nor Quad9 blocks linkeye.vinitrami.co.in', source: 'Cloudflare 1.1.1.2 and Quad9, asked during this check', state: 'ok' },
+      { label: 'Brand names', result: 'No borrowed name or look-alike in linkeye.vinitrami.co.in, checked against 50 brands', source: 'LinkEye’s brand list', state: 'ok' },
+      { label: 'Address', result: 'Ends in .co.in, not on our list of scam-text endings. No hidden @, bare number or mixed alphabets', source: 'How the address is written', state: 'ok' },
+      { label: 'Route', result: '1 stop: linkeye.vinitrami.co.in answered directly (200 OK), no link shortener', source: 'Followed by LinkEye, one stop at a time', state: 'ok' },
+      { label: 'Encryption', result: 'Uses https, with a certificate from Let’s Encrypt, valid until 14 March 2027', source: 'The website’s own answer', state: 'info' },
     ]);
   });
 
@@ -254,11 +258,11 @@ describe('what we checked', () => {
       new URL('https://bit.ly/rm48213'),
       route([hop('https://bit.ly/rm48213', 301), hop('https://go.parcel-track.example/x', 302), hop('https://royalmail.com.secure-login.example/pay', 200)]),
       2,
-      { registered: '2026-11-29', listed: new Set() },
+      { registered: '2026-11-29', listed: clean },
     );
     expect(state(r, 'Brand names')).toMatchObject({ result: 'Pretends to be Royal Mail', state: 'danger' });
     expect(state(r, 'Registered')).toMatchObject({ result: '29 November 2026, 2 days ago', state: 'warn' });
-    expect(state(r, 'Route')).toMatchObject({ result: '3 stops, through a link shortener', state: 'warn' });
+    expect(state(r, 'Route')).toMatchObject({ result: '3 stops: bit.ly to royalmail.com.secure-login.example (200 OK), through a link shortener', state: 'warn' });
   });
 
   it('says plainly when a check could not run', () => {
@@ -266,11 +270,11 @@ describe('what we checked', () => {
     expect(state(r, 'Malware list')).toMatchObject({ result: 'Couldn’t check this time', state: 'unknown' });
     expect(state(r, 'Registered')).toMatchObject({ result: 'Unknown: the registry didn’t say', state: 'unknown' });
     expect(state(r, 'Encryption')).toMatchObject({ result: 'We didn’t reach the last page', state: 'unknown' });
-    expect(state(r, 'Route')).toMatchObject({ result: 'Stopped after 1 stop: the website didn’t answer in time', state: 'warn' });
+    expect(state(r, 'Route')).toMatchObject({ result: 'Stopped at slow.example after 1 stop: the website didn’t answer in time', state: 'warn' });
   });
 
   it('a link URLhaus lists is a red flag on the malware row', () => {
-    const r = buildResult(new URL('http://drop.example/a.apk'), route([hop('http://drop.example/a.apk', 200)]), 4000, { listed: new Set(['http://drop.example/a.apk']) });
+    const r = buildResult(new URL('http://drop.example/a.apk'), route([hop('http://drop.example/a.apk', 200)]), 4000, { listed: { links: new Set(['http://drop.example/a.apk']), reports: new Map() } });
     expect(state(r, 'Malware list')).toMatchObject({ result: 'On the list as active right now', state: 'danger' });
   });
 
@@ -287,30 +291,62 @@ describe('what we checked', () => {
   });
 
   it('says so when a website really is the brand’s own, and when a shared domain keeps no public record', () => {
-    const real = buildResult(new URL('https://www.royalmail.com/track'), route([hop('https://www.royalmail.com/track', 200)]), 11402, { listed: new Set() });
+    const real = buildResult(new URL('https://www.royalmail.com/track'), route([hop('https://www.royalmail.com/track', 200)]), 11402, { listed: clean });
     expect(real.summary).toBe('No red flags found. It ends up on royalmail.com, Royal Mail’s own website.');
     expect(state(real, 'Brand names')).toMatchObject({ result: 'This is Royal Mail’s own website', state: 'ok' });
     const slow = buildResult(new URL('https://www.dhl.com/'), route([hop('https://www.dhl.com/', null)], 'timeout'), 10000);
     expect(slow.summary).toBe('We couldn’t finish checking this link. It got as far as dhl.com, DHL’s own website.');
-    const tax = buildResult(new URL('https://www.tax.service.gov.uk/'), route([hop('https://www.tax.service.gov.uk/', 200)]), null, { listed: new Set() });
+    const tax = buildResult(new URL('https://www.tax.service.gov.uk/'), route([hop('https://www.tax.service.gov.uk/', 200)]), null, { listed: clean });
     expect(tax.level).toBe('safe');
     expect(state(tax, 'Registered')).toMatchObject({ result: 'No public record: service.gov.uk doesn’t list its websites one by one', state: 'unknown' });
     // Anyone can write on these, so the address alone never vouches for the page.
-    const page = buildResult(new URL('https://www.facebook.com/x'), route([hop('https://www.facebook.com/x', 200)]), 9000, { listed: new Set() });
+    const page = buildResult(new URL('https://www.facebook.com/x'), route([hop('https://www.facebook.com/x', 200)]), 9000, { listed: clean });
     expect(state(page, 'Brand names')?.result).toContain('No borrowed name');
   });
 
+  // Three honest sites used to get six word-for-word identical answers, which told the reader nothing.
+  it('two honest sites never get the same answer, beyond the facts they share', () => {
+    const rows = (h: string) =>
+      buildResult(new URL(`https://${h}/`), route([hop(`https://${h}/`, 200)]), 9000, {
+        listed: { links: new Set(), reports: new Map([[h, 0]]) },
+        blocks: new Map([[h, { by: [], asked: ['Cloudflare', 'Quad9'] }]]),
+      }).checks?.map((c) => c.result) ?? [];
+    const [a, b] = [rows('www.bbc.co.uk'), rows('github.com')];
+    expect(a.filter((x, i) => x === b[i])).toEqual(['24 years ago', 'The last page uses https']);
+  });
+
+  it('names a host with malware reports as a fact, without changing the verdict', () => {
+    const at = (n: number) => buildResult(new URL('https://bit.ly/a'), route([hop('https://bit.ly/a', 301), hop('https://files.example/a', 200)]), 9000, { listed: { links: new Set(), reports: new Map([['bit.ly', 0], ['files.example', n]]) } });
+    expect(state(at(65836), 'Malware list')).toMatchObject({ result: 'This exact link isn’t listed as active. 65,836 malware links recorded on files.example over time', state: 'info' });
+    expect(state(at(1), 'Malware list')?.result).toContain('1 malware link recorded');
+    expect(state(at(0), 'Malware list')).toMatchObject({ result: 'No malware reports for bit.ly or files.example', state: 'ok' });
+    expect(at(65836).level).toBe(at(0).level);
+    // An answer about other hosts only is not an answer about this one.
+    const other = buildResult(new URL('https://files.example/a'), route([hop('https://files.example/a', 200)]), 9000, { listed: { links: new Set(['http://drop.example/a']), reports: new Map([['drop.example', 1]]) } });
+    expect(state(other, 'Malware list')).toMatchObject({ result: 'Couldn’t check this time', state: 'unknown' });
+  });
+
+  it('says how the route went, and what an old website’s ending is', () => {
+    const same = buildResult(new URL('http://shop.example/'), route([hop('http://shop.example/', 301), hop('https://shop.example/', 404)]), 9000, { listed: clean });
+    expect(state(same, 'Route')?.result).toBe('2 stops: all on shop.example (404 Not Found), no link shortener');
+    const old = buildResult(new URL('https://shop.top/'), route([hop('https://shop.top/', 200)]), 9000, { listed: clean });
+    expect(state(old, 'Address')).toMatchObject({ result: 'Ends in .top. No hidden @, bare number or mixed alphabets', state: 'ok' });
+    // аpple.com with a Cyrillic а: the brand row says who it imitates, and this row must not call the letters plain.
+    const fake = buildResult(new URL('https://xn--pple-43d.com/'), route([hop('https://xn--pple-43d.com/', 200)]), 9000, { listed: clean });
+    expect(state(fake, 'Address')).toMatchObject({ result: 'Mixes letters from other alphabets', state: 'warn' });
+  });
+
   it('says when the last website refused the check, since it may send people on', () => {
-    const r = buildResult(new URL('https://shop.example/x'), route([hop('https://shop.example/x', 403)]), 5000, { listed: new Set() });
+    const r = buildResult(new URL('https://shop.example/x'), route([hop('https://shop.example/x', 403)]), 5000, { listed: clean });
     expect(r.level).toBe('safe');
-    expect(state(r, 'Route')).toMatchObject({ result: '1 stop, no link shortener. The website refused our check (403), so we can’t tell whether it sends people on', state: 'info' });
+    expect(state(r, 'Route')).toMatchObject({ result: '1 stop, no link shortener. shop.example refused our check (403), so we can’t tell whether it sends people on', state: 'info' });
   });
 
   it('a shortener that shows no destination is not called safe', () => {
-    const r = buildResult(new URL('https://is.gd/abc'), route([hop('https://is.gd/abc', 200)]), 6000, { listed: new Set() });
+    const r = buildResult(new URL('https://is.gd/abc'), route([hop('https://is.gd/abc', 200)]), 6000, { listed: clean });
     expect(r.level).toBe('careful');
     expect(r.reasons[0]?.text).toBe('This link shortener didn’t show where the link goes, so we can’t check the real website.');
-    expect(state(r, 'Route')).toMatchObject({ result: '1 stop, ending at a link shortener', state: 'warn' });
+    expect(state(r, 'Route')).toMatchObject({ result: '1 stop: is.gd answered directly (200 OK), ending at a link shortener', state: 'warn' });
     expect(buildResult(new URL('https://bitly.com/'), route([hop('https://bitly.com/', 200)]), 6000).level).toBe('safe');
   });
 
@@ -327,7 +363,7 @@ describe('what we checked', () => {
 describe('live phishing lists', () => {
   const both = ['Cloudflare', 'Quad9'];
   const check = (host: string, by: string[], age: number | null, asked = both) =>
-    buildResult(new URL(`https://${host}/`), route([hop(`https://${host}/`, 200)]), age, { listed: new Set(), blocks: new Map([[host, { by, asked }]]) });
+    buildResult(new URL(`https://${host}/`), route([hop(`https://${host}/`, 200)]), age, { listed: clean, blocks: new Map([[host, { by, asked }]]) });
   const row = (r: ReturnType<typeof buildResult>) => r.checks?.find((c) => c.label === 'Phishing lists');
 
   it('one list alone is a reason to be careful: about 1 honest website in 500 is on one by mistake', () => {
@@ -348,7 +384,7 @@ describe('live phishing lists', () => {
 
   it('a blocked stop on the way counts, and is named', () => {
     const r = buildResult(new URL('https://bad.example/x'), route([hop('https://bad.example/x', 302), hop('https://www.bbc.co.uk/', 200)]), 9000, {
-      listed: new Set(),
+      listed: clean,
       blocks: new Map([['bad.example', { by: both, asked: both }], ['www.bbc.co.uk', { by: [], asked: both }]]),
     });
     expect(r.level).toBe('scam');
@@ -356,15 +392,15 @@ describe('live phishing lists', () => {
   });
 
   it('says which list could not be asked', () => {
-    expect(row(check('shop.example', [], 6000, ['Quad9']))).toMatchObject({ result: 'Not blocked by Quad9. Couldn’t ask Cloudflare', state: 'ok' });
+    expect(row(check('shop.example', [], 6000, ['Quad9']))).toMatchObject({ result: 'Quad9 doesn’t block shop.example. Couldn’t ask Cloudflare', state: 'ok' });
     expect(row(check('shop.example', [], 6000, []))).toMatchObject({ result: 'Couldn’t check this time', state: 'unknown' });
-    const number = buildResult(new URL('http://93.184.215.14/'), route([hop('http://93.184.215.14/', 200)]), null, { listed: new Set(), blocks: new Map() });
+    const number = buildResult(new URL('http://93.184.215.14/'), route([hop('http://93.184.215.14/', 200)]), null, { listed: clean, blocks: new Map() });
     expect(row(number)).toMatchObject({ result: 'Not asked: a bare number has no name to look up', state: 'unknown' });
   });
 });
 
 describe('what to do now', () => {
-  const next = (link: string, hops: ReturnType<typeof hop>[], age: number | null, stopped: FollowResult['stopped'] = null) => buildResult(new URL(link), route(hops, stopped), age, { listed: new Set() }).next;
+  const next = (link: string, hops: ReturnType<typeof hop>[], age: number | null, stopped: FollowResult['stopped'] = null) => buildResult(new URL(link), route(hops, stopped), age, { listed: clean }).next;
 
   it('a scam: don’t open it, reach the real company, report it, and call the bank if it is too late', () => {
     expect(next('https://royalmail.com.secure-login.example/', [hop('https://royalmail.com.secure-login.example/', 200)], 2)).toEqual([

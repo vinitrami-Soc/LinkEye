@@ -16,7 +16,7 @@
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="TypeScript, strict" src="https://img.shields.io/badge/TypeScript-strict-blue">
   <img alt="Node.js 24" src="https://img.shields.io/badge/node-24.x-green">
-  <a href="docs/THREAT-MODEL.md"><img alt="SSRF suite, 17 cases" src="https://img.shields.io/badge/SSRF-17--case%20suite-red"></a>
+  <a href="docs/THREAT-MODEL.md"><img alt="SSRF suite, 18 cases" src="https://img.shields.io/badge/SSRF-18--case%20suite-red"></a>
   <img alt="WCAG 2.2 AA" src="https://img.shields.io/badge/WCAG-2.2%20AA-blueviolet">
   <img alt="Stores nothing" src="https://img.shields.io/badge/stores-nothing-success">
 </p>

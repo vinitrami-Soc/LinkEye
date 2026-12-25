@@ -57,13 +57,13 @@ describe('a scam link wrapped in a well-known website is still a likely scam', (
   ])('%s', async (href) => {
     const start = new URL(href);
     const route = await follow(start, { fetcher: async () => ({ status: 200, location: null }), maxHops: 10, hopMs: 500, signal: AbortSignal.timeout(2000) });
-    const r = buildResult(start, route, 3000, { listed: new Set() });
+    const r = buildResult(start, route, 3000, { listed: { links: new Set(), reports: new Map() } });
     expect(r.level).toBe('scam');
     expect(r.summary).toBe('This link pretends to be Royal Mail. It ends up on secure-login.example.');
     expect(r.domain).toBe('secure-login.example');
     expect(r.hops[0]?.kind).toBe('hides');
     expect(r.reasons.map((x) => x.text).join(' ')).toContain('hidden inside');
-    expect(r.checks?.find((c) => c.label === 'Route')?.result).toMatch(/^2 stops, one hidden inside a link to (google|facebook|youtube|outlook|linkedin)\.com$/);
+    expect(r.checks?.find((c) => c.label === 'Route')?.result).toMatch(/^2 stops: \S+ to royalmail\.com\.secure-login\.example \(200 OK\), one hidden inside a link to (google|facebook|youtube|outlook|linkedin)\.com$/);
   });
 
   // Recorded live on 2026-12-25: without a login, these send a checker round their own website, and the link is lost.
@@ -75,7 +75,7 @@ describe('a scam link wrapped in a well-known website is still a likely scam', (
     const fetcher = async (url: URL) => (url.href === start.href ? { status: 302, location: login } : { status: 200, location: null });
     const route = await follow(start, { fetcher, maxHops: 10, hopMs: 500, signal: AbortSignal.timeout(2000) });
     expect(route.hops.map((h) => [h.url.hostname, h.status, h.hides ?? false])).toEqual([[start.hostname, 302, true], ['royalmail.com.secure-login.example', 200, false]]);
-    expect(buildResult(start, route, null, { listed: new Set() }).level).toBe('scam');
+    expect(buildResult(start, route, null, { listed: { links: new Set(), reports: new Map() } }).level).toBe('scam');
   });
 
   it('a redirect that really leaves is followed as it is, and an ordinary website may move people round itself', async () => {
@@ -90,7 +90,7 @@ describe('a scam link wrapped in a well-known website is still a likely scam', (
   it('the same wrapper around an honest link still looks safe, with the route shown', async () => {
     const start = new URL('https://www.google.com/url?q=https%3A%2F%2Fwww.bbc.co.uk%2Fnews');
     const route = await follow(start, { fetcher: async () => ({ status: 200, location: null }), maxHops: 10, hopMs: 500, signal: AbortSignal.timeout(2000) });
-    const r = buildResult(start, route, 9000, { listed: new Set() });
+    const r = buildResult(start, route, 9000, { listed: { links: new Set(), reports: new Map() } });
     expect(r.level).toBe('safe');
     expect(r.summary).toBe('No red flags found. It ends up on bbc.co.uk.');
     expect(r.hops.map((h) => h.host)).toEqual(['www.google.com', 'www.bbc.co.uk']);

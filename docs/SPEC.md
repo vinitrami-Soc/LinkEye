@@ -176,18 +176,19 @@ D-015. No step holds a link.
 
 Every result lists the checks that ran, in this order, each with what it found and where the fact came
 from, so "No red flags found" comes with its evidence. A check that couldn't run says so ("Not checked")
-instead of passing quietly.
+instead of passing quietly. A clean answer names the address it is about and says what is known about it, so two
+honest websites don't get the same list word for word.
 
 | Row | Source | States |
 |---|---|---|
 | Real website | Public Suffix List | `info` (with the hosting platform when there is one) |
-| Registered | The registry's record (RDAP) | under 30 days `warn`; 30 to 180 days `info`; older `ok`; open hosting `warn`; unknown, or a shared domain with no public record, `unknown` |
-| Malware list | URLhaus, asked during this check | listed `danger`; not listed `ok`; couldn't ask (no key, failure, slow) `unknown` |
+| Registered | The registry's record (RDAP): the day, and the registrar when the record names one | under 30 days `warn`; 30 to 180 days `info`; older `ok`; open hosting `warn`; unknown, or a shared domain with no public record, `unknown` |
+| Malware list | URLhaus, asked during this check | listed `danger`; not listed, but malware links were recorded on a host on the way, `info` with how many; none ever recorded `ok`; couldn't ask (no key, failure, slow) `unknown` |
 | Phishing lists | Cloudflare 1.1.1.2 and Quad9, asked during this check | both block it `danger`; one `warn`; none `ok`, naming any that couldn't be asked; neither could be asked `unknown` |
 | Brand names | LinkEye's brand list | decoy or look-alike `danger`; name or slip `warn`; else `ok`, naming the brand when it is its own website |
-| Address | How the address is written | `@` trick or bare number `danger`; other alphabets or a scam-text ending `warn` |
-| Route | Followed by LinkEye | private network or non-web `danger`; shortener, more than 3 stops or stopped early `warn`; a hidden link, or a refusal (401, 403, 429, 503) that hides whether people are sent on, `info` |
-| Encryption | The website's own answer | https `ok`; a served plain-http page `warn`; a refusal or no last page `unknown` |
+| Address | How the address is written | `@` trick or bare number `danger`; other alphabets or a scam-text ending `warn`; else `ok`, naming the ending |
+| Route | Followed by LinkEye: the first and last address, and the last answer | private network or non-web `danger`; shortener, more than 3 stops or stopped early `warn`; a hidden link, or a refusal (401, 403, 429, 503) that hides whether people are sent on, `info` |
+| Encryption | The website's own answer | https `info`, with who issued the certificate and its last day (scam websites have certificates too, so it is a fact, not a good sign); a served plain-http page `warn`; a refusal or no last page `unknown` |
 
 ### Signs in the message
 
