@@ -212,7 +212,7 @@ install scripts (none), and installed with `--ignore-scripts`.
 
 | Package | Version | Licence | Why | Notes |
 |---|---|---|---|---|
-| `tldts` (+ `tldts-core`) | 7.6.6 (2026-12-06) | MIT | Public Suffix List: the registrable domain | Updated 2026-12-25 for the newer list; 7.6.7 to 7.6.10 are under two weeks old |
+| `tldts` (+ `tldts-core`) | 7.6.6 (2026-12-06) | MIT | Public Suffix List: the registrable domain | Updated 2026-12-25 for the newer list; 7.6.8 to 7.6.10 are under two weeks old. `tldts` accepts any newer `tldts-core`, so `overrides` in `package.json` pins it too |
 | `vitest` | 5.1.0 (2026-11-02) | MIT | Unit tests and the SSRF suite | Installed with `--legacy-peer-deps` because npm 10.9.9 crashes (`reading 'edgesOut'`) on its optional peers. Its one real peer, `vite`, was already installed. `npm ci` from the lockfile works cleanly |
 | `@biomejs/biome` | 2.6.8 (2026-11-15) | MIT or Apache-2.0 | `npm run lint` | One binary, no plugins |
 
@@ -434,4 +434,5 @@ Decided 2026-12-25 with the owner, who chose both services and accepted using th
   moving money to a "safe" account and sharing a code
   ([Santander](https://www.santander.co.uk/personal/support/fraud-and-security/our-top-security-tips)). No verdict is given.
 - **Offered and not chosen:** a shorter result on phones, a page about current scams, dark mode.
-- **Package dates:** `tldts` 7.6.6 is the newest over two weeks old. The other updates change nothing a visitor sees.
+- **Package dates:** `tldts` and `tldts-core` are both 7.6.6, over two weeks old. The other updates change nothing a
+  visitor sees.
