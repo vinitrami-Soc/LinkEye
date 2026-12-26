@@ -52,9 +52,10 @@
               <div class="range-row"><label for="lens-pos">Move the magnifier</label><input id="lens-pos" type="range" min="0" max="1000" value="120" /></div>
               <p class="cap" id="cap">A typical scam address, too small to read. Under the magnifier the real website shows up: <b id="cap-domain">secure-login.example</b>.</p>
             </div>
-            <form class="form" id="check" novalidate>
+            <!-- No name on the box and method="dialog": a tap before the script loads must send nothing (THREAT-MODEL T4). -->
+            <form class="form" id="check" method="dialog" novalidate>
               <label class="field" for="input">Paste a link or the whole message</label>
-              <textarea id="input" name="input" rows="3" maxlength="2000" placeholder="Your parcel is waiting. Pay the redelivery fee at…" aria-describedby="help"></textarea>
+              <textarea id="input" rows="3" maxlength="2000" placeholder="Your parcel is waiting. Pay the redelivery fee at…" aria-describedby="help"></textarea>
               <p class="help" id="help">Nothing you paste is stored.</p>
               <div class="row" id="go-row">
                 <button class="btn btn--black" id="go" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span class="roll" id="go-label">Check link</span></button>

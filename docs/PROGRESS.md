@@ -334,3 +334,15 @@ sitemap, no structured data, About and Privacy without a link preview, no 404 pa
 - Ponytail review: no new dependency, option or request; the layout is untouched.
 - Checks: unit 378, SSRF 101, e2e 60, contrast and build pass; lint has the 23 old warnings. The certificate was read
   over a real TLS connection to a local server; an untrusted one is still refused.
+
+## 2026-12-26: The form no longer leaks the pasted text
+
+- PR 16 is live. Checked there on six real websites: every line names the site, with the real registrar and the real
+  certificate; scam links inside Google, Facebook and Instagram links are still "Likely scam".
+- Found during that check: with the page's script blocked, "Check link" sent the form by itself and put the pasted text
+  in the address (`/?input=...`), so in the browser's history and possibly the host's request logs. It had been so
+  since 2026-11-29, and a tap on a slow phone before the script arrived did the same.
+- Fix: the box has no `name` and the form is `method="dialog"`. The new e2e test failed before it and passes after. The
+  Android share was already safe (a POST that stays on the phone). Tested in Chromium only.
+- Ponytail review: two attributes, one test; no new code.
+- Checks: unit 378, SSRF 101, e2e 61, contrast and build pass; lint has the 23 old warnings.

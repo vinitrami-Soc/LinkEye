@@ -257,6 +257,20 @@ test.describe('behaviour', () => {
     await expect(page.locator('#input')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  // Found on the live site: with the script blocked, the form sent itself and put the pasted text in the address.
+  test('a tap before the script has loaded sends nothing and keeps the text', async ({ page }) => {
+    await page.route('**/*.js', (route) => route.abort());
+    await page.goto('/');
+    const sent: string[] = [];
+    page.on('request', (r) => sent.push(r.url()));
+    await page.fill('#input', 'https://private.example/reset?token=SECRET');
+    await page.click('#go');
+    await page.waitForTimeout(300);
+    expect(sent).toEqual([]);
+    expect(page.url()).not.toContain('SECRET');
+    await expect(page.locator('#input')).toHaveValue('https://private.example/reset?token=SECRET');
+  });
+
   test('too many checks shows a plain notice with Try again', async ({ page }) => {
     await mockApi(page, 'rate');
     await page.goto('/');

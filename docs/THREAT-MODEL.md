@@ -73,6 +73,9 @@ Rules:
   data, so a visitor can't steer the request. The privacy page says so.
 - The message-signs check reads the pasted text in memory on our server and keeps nothing; it calls no
   other service.
+- The check form can only be sent by our script. If the script hasn't loaded, a tap sends nothing: the box has no
+  `name` and the form is `method="dialog"`, so the pasted text can't end up in the address, the browser's history
+  or a request log. An e2e test holds this.
 - QR images are decoded in the browser and never uploaded.
 - Text shared from another app (Android share sheet, D-013) arrives as a POST to `/share/`, which the service
   worker answers on the phone: it keeps the text in Cache Storage only until the page reads and deletes it,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Privacy fix:** tapping "Check link" before the page had fully loaded put the pasted text in the page's address.
+  Now nothing is sent and the text stays in the box.
 - **What we checked, about this link:** each line now names the website and what is known about it: the registrar,
   how many malware links were ever recorded there, its ending, what it answered, and who issued its certificate.
   Before, honest websites got six of eight lines word for word the same.
