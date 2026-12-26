@@ -3,22 +3,26 @@
 // Brand names appear here as plain text only (CLAUDE.md: no logos).
 import { domainToUnicode } from 'node:url';
 import { getDomain, parse } from 'tldts';
-import { BRANDS, type Brand, EVERYDAY, LURES, OPEN_HOSTS, REDIRECT_SITES, RISKY_TLDS, SHORTENERS, SUBJECT_SITES } from './brands.js';
+import { BRANDS, type Brand, COINED, EVERYDAY, LURES, OPEN_HOSTS, REDIRECT_SITES, RISKY_TLDS, SHORTENERS, SUBJECT_SITES } from './brands.js';
 
 /** How many brands the name and look-alike checks watch, for the "What we checked" list. */
 export const BRAND_COUNT = BRANDS.length;
 
-// A small slice of Unicode UTS #39 confusables: letters that pass for Latin ones, and digit swaps.
-const CONFUSABLE: Record<string, string> = {
-  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', у: 'y', х: 'x', і: 'i', ј: 'j', ѕ: 's', ԁ: 'd', һ: 'h', ӏ: 'l', ԛ: 'q', ԝ: 'w',
-  α: 'a', ο: 'o', ρ: 'p', ν: 'v', τ: 't', ι: 'i', κ: 'k', ε: 'e', '0': 'o', '1': 'l', '3': 'e', '5': 's',
+// A slice of Unicode UTS #39 confusables: for each Latin letter, the letters and digits that pass for it.
+const LOOKS_LIKE: Record<string, string> = {
+  a: 'аαɑᴀ4', b: 'ьвβʙƅ8', c: 'сϲᴄ', d: 'ԁɗđᴅ', e: 'еεєҽɛᴇ3', f: 'ƒғϝ', g: 'ɡԍցɢ9', h: 'һհнħʜ', i: 'іιıɩɪ', j: 'јʝյ', k: 'кκқᴋ', l: 'ӏłɫʟ1', m: 'мᴍ',
+  n: 'пոηɴ', o: 'оοօσөøᴏ0', p: 'рρᴘ', q: 'ԛգզ', r: 'гʀ', s: 'ѕꜱʂ5', t: 'тτŧᴛ7', u: 'սυцʋᴜ', v: 'ѵνᴠ', w: 'ԝωѡшᴡ', x: 'хχ', y: 'уүγʏ', z: 'ʐᴢ2',
 };
+const CONFUSABLE = new Map(Object.entries(LOOKS_LIKE).flatMap(([latin, others]) => [...others].map((c) => [c, latin] as const)));
 
 function skeleton(label: string): string {
   // Accents come off first (natwést), then look-alike letters and digits are read as the letters they imitate.
   const plain = label.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
-  return [...plain].map((c) => CONFUSABLE[c] ?? c).join('').replace(/rn/g, 'm').replace(/vv/g, 'w');
+  return [...plain].map((c) => CONFUSABLE.get(c) ?? c).join('').replace(/rn/g, 'm').replace(/vv/g, 'w');
 }
+
+/** Coarser: Latin letters drawn alike count as one (paypai, m1crosoft). Real words meet here too, so only whole names are compared. */
+const fold = (label: string) => skeleton(label).replace(/i/g, 'l').replace(/cl/g, 'd').replace(/nn/g, 'm').replace(/q/g, 'g');
 
 function bare(host: string): string {
   return host.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
@@ -67,16 +71,16 @@ export function isShortener(host: string): boolean {
 /** A shortener, or a well-known site's redirect page: it passes people on and says nothing about where to. */
 export function passesOn(host: string): boolean {
   const domain = registrable(host);
-  return domain !== null && (SHORTENERS.has(domain) || REDIRECT_SITES.has(domain) || /^google\.[a-z.]{2,6}$/.test(domain));
+  return domain !== null && (SHORTENERS.has(domain) || REDIRECT_SITES.has(domain));
 }
 
 /**
- * True when a label could pass for English: it mixes English letters with Greek or Cyrillic ones, or is written
+ * True when a label could pass for English: it mixes English letters with Greek, Cyrillic or Armenian ones, or is written
  * wholly in letters that look English. Ordinary words in another language can't be mistaken, so they pass.
  */
 export function scriptWarning(host: string): boolean {
   return domainToUnicode(bare(host)).split('.').some((label) => {
-    if (!/[\u0370-\u03ff\u0400-\u04ff]/.test(label)) return false;
+    if (!/[\u0370-\u058f]/.test(label)) return false;
     return /[a-z]/i.test(label) || /^[\x20-\x7e]+$/.test(skeleton(label));
   });
 }
@@ -98,18 +102,30 @@ export function riskyTld(host: string): string | null {
   return RISKY_TLDS.includes(tld) ? `.${tld}` : null;
 }
 
-const owns = (list: string[] | undefined, domain: string, suffix: string) => (list ?? []).filter((r) => domain === r || domain.endsWith(`.${r}`) || suffix === r);
+const owns = (list: string[] | undefined, host: string, suffix: string) => (list ?? []).filter((r) => host === r || host.endsWith(`.${r}`) || suffix === r);
 
-function isReal(brand: Brand, domain: string, suffix: string): boolean {
-  return owns(brand.real, domain, suffix).length > 0 || owns(brand.also, domain, suffix).length > 0;
+function isReal(brand: Brand, host: string, suffix: string): boolean {
+  return owns(brand.real, host, suffix).length > 0 || owns(brand.also, host, suffix).length > 0;
+}
+
+/** The address to type to reach a brand: its main website. */
+export function realSite(name: string): string {
+  const brand = BRANDS.find((b) => b.name === name);
+  return brand?.real[0] ?? brand?.also?.[0] ?? '';
+}
+
+/** True when the address is one the brand really uses. */
+export function belongsTo(host: string, name: string): boolean {
+  const h = bare(host);
+  return BRANDS.some((b) => b.name === name && isReal(b, h, parse(h).publicSuffix ?? ''));
 }
 
 /** "Royal Mail’s own website" when the address really is the brand's own, else null. */
 export function ownSite(host: string): string | null {
-  const info = parse(bare(host));
-  const domain = info.domain;
-  if (info.isIp || !domain) return null;
-  const best = BRANDS.flatMap((brand) => owns(brand.real, domain, info.publicSuffix ?? '').map((r) => ({ brand, r }))).sort((a, b) => b.r.length - a.r.length)[0];
+  const h = bare(host);
+  const info = parse(h);
+  if (info.isIp || !info.domain) return null;
+  const best = BRANDS.flatMap((brand) => owns(brand.real, h, info.publicSuffix ?? '').map((r) => ({ brand, r }))).sort((a, b) => b.r.length - a.r.length)[0];
   return best ? (best.brand.own ?? `${best.brand.name}’s own website`) : null;
 }
 
@@ -137,6 +153,35 @@ function nearly(a: string, b: string): boolean {
   return at(last, b.length) <= max;
 }
 
+const KEYED = new Map(BRANDS.flatMap((b) => b.keys.map((k) => [k, fold(k)] as const)));
+
+const KEYS = new Map(['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].flatMap((row, y) => [...row].map((c, x) => [c, [x + y / 2, y] as const])));
+
+/** The same key, or one touching it on a keyboard. */
+function touching(a = '', b = ''): boolean {
+  const [p, q] = [KEYS.get(a), KEYS.get(b)];
+  return !!p && !!q && Math.abs(p[0] - q[0]) <= 1 && Math.abs(p[1] - q[1]) <= 1;
+}
+
+/**
+ * A misspelling of a brand's name. Any slip counts in a name of 7 letters or more. One letter from a shorter name is
+ * often another company (PayPay, tepco, email), so there only the slips fingers make count.
+ */
+function misspells(w: string, k: string): boolean {
+  if (k.length < 4 || !nearly(w, k)) return false;
+  if (k.length > 6) return true;
+  let i = 0;
+  while (w[i] === k[i]) i++;
+  // One letter too many: doubled, the key next door hit too, a plural, or any letter in the middle of a longer name.
+  if (w.length > k.length) {
+    return w[i] === w[i - 1] || (k.length > 4 && (touching(w[i], w[i - 1]) || touching(w[i], w[i + 1]) || w === `${k}s`)) || (k.length > 5 && i > 0 && i < k.length);
+  }
+  // One too few, but not the first (mail, cloud).
+  if (w.length < k.length) return i > 0 && k.length > 4;
+  if (w[i] === k[i + 1] && w[i + 1] === k[i]) return true;
+  return k.length > 4 && (i > 0 || k.length > 5) && (touching(w[i], k[i]) || /^[aeiou]{2}$/.test(`${w[i]}${k[i]}`));
+}
+
 export interface BrandHit {
   brand: string;
   /**
@@ -145,9 +190,13 @@ export interface BrandHit {
    * lookalike: letters from another alphabet, accents or digit swaps spell the brand (paypa1, pаypal).
    * lure: the brand's name with a word scams add (evri-redelivery.com, facebooklogin.example).
    * name: the brand's name inside someone else's address (royalmail.zendesk.com).
-   * typo: one small slip from the brand's name (barclaya, whastapp).
+   * typo: one small slip from the brand's name (barclaya, paypak).
    */
   kind: 'decoy' | 'lookalike' | 'lure' | 'name' | 'typo';
+  /** The real address a typo comes closest to: gmail.com for gmial.com. */
+  like?: string;
+  /** A typo next to a word scams add (amazom-support). */
+  lured?: true;
 }
 
 /** A brand named or imitated in an address the brand does not own. Strongest match first. */
@@ -157,10 +206,9 @@ export function brandCheck(host: string): BrandHit | null {
   if (info.isIp || !info.domain) return null;
   const domain = info.domain;
   const suffix = parse(h).publicSuffix ?? '';
-  const label = domainToUnicode(info.domainWithoutSuffix ?? '').toLowerCase();
   // The ending is not part of the name: .ee is Estonia, not EE.
-  const body = domainToUnicode(h.slice(0, h.length - suffix.length - 1));
-  const others = BRANDS.filter((b) => !isReal(b, domain, suffix));
+  const body = domainToUnicode(h.slice(0, h.length - suffix.length - 1)).toLowerCase().replace(/^www\./, '');
+  const others = BRANDS.filter((b) => !isReal(b, h, suffix));
 
   // The longest copied address names the brand: tfl.gov.uk is TfL's, though gov.uk is HMRC's too.
   const copied = others
@@ -168,31 +216,61 @@ export function brandCheck(host: string): BrandHit | null {
     .sort((a, b) => b.r.length - a.r.length)[0];
   if (copied) return { brand: copied.brand.name, kind: 'decoy' };
 
-  const sk = skeleton(label);
-  for (const brand of others) {
-    // The name must appear only once the letters are read as their look-alikes: "apple855" is not a disguise.
-    if (brand.keys.some((k) => k.length >= 5 && sk.includes(k) && !label.includes(k))) return { brand: brand.name, kind: 'lookalike' };
-  }
+  // "netflix2024" names Netflix: digits at the ends come off longer words, while "o2" keeps its own.
+  const split = (name: string) => {
+    const parts = name.split(/[.\-_]/).filter(Boolean);
+    return [...new Set([...parts, ...parts.map((w) => w.replace(/^\d+|\d+$/g, '')).filter((w) => w.length > 2)])];
+  };
+  const spelled = split(body);
+  const label = domainToUnicode(info.domainWithoutSuffix ?? '').toLowerCase();
+  // Some names run on into the ending: g0v.uk, bookiing.com. Only .uk is cut at dashes too (www-gov.uk): a
+  // hotel-booking.com is a name of its own.
+  const whole = `${label}${suffix.replace(/\./g, '')}`;
+  const runOn = suffix === 'uk' ? split(whole) : [whole];
+  // What is left of a word once the scam words glued to its ends come off: "paypaklogin" is "paypak".
+  const cores = spelled.flatMap((w) => [...w].flatMap((_, i) => [LURE_RUN.test(w.slice(i)) ? w.slice(0, i) : '', LURE_RUN.test(w.slice(0, i)) ? w.slice(i) : ''])).filter((c) => c.length > 3);
+
+  // The name must appear only once the letters are read as their look-alikes: "apple855" is not a disguise.
+  const drawn = spelled.filter((w) => !/^\d|\d$/.test(w)).map(skeleton);
+  const odd = [...spelled, ...cores, ...runOn].filter((w) => !EVERYDAY.has(w) && !KEYED.has(w));
+  const folded = new Set(odd.map(fold));
+  // Three letters meet real names more often (TF1 is not TfL), so there only letters from outside English count.
+  const exact = new Set(odd.map((w) => (/[^\x20-\x7e]/.test(w) || w.length > 3 ? skeleton(w) : w)));
+  const alike = others.find((b) =>
+    b.keys.some((k) => !body.includes(k) && ((k.length > 2 && exact.has(k)) || (k.length > 3 && folded.has(KEYED.get(k) ?? k)) || (k.length > 5 && drawn.some((d) => d.includes(k))))),
+  );
+  if (alike) return { brand: alike.name, kind: 'lookalike' };
   if (SUBJECT_SITES.has(domain)) return null;
 
-  // "netflix2024" names Netflix: digits at the ends come off longer words, while "o2" keeps its own.
-  const parts = body.split(/[.\-_]/).filter(Boolean);
-  const words = [...new Set([...parts, ...parts.map((w) => w.replace(/^\d+|\d+$/g, '')).filter((w) => w.length > 2)])];
+  // A name cut up with dashes or dots (pay-pal, pay.pal) is read whole too.
+  const words = [...spelled, ...split(body.replace(/-/g, '')), body.replace(/[.-]/g, '')];
   const lured = words.some((w) => LURE.has(w) || LURE_RUN.test(w));
   const named = others.flatMap((brand): BrandHit[] => {
     const joined = brand.keys.some((k) => words.some((w) => w.length > k.length && ((w.startsWith(k) && LURE_RUN.test(w.slice(k.length))) || (k.length > 2 && w.endsWith(k) && LURE_RUN.test(w.slice(0, -k.length))))));
-    const word = brand.keys.some((k) => words.includes(k) || (k.includes('-') && body.includes(k)));
-    const inside = !brand.common && brand.keys.some((k) => k.length >= 8 && body.includes(k));
+    const word = brand.keys.some((k) => words.includes(k) || runOn.includes(k) || (k.includes('-') && body.includes(k)));
+    const plain = !brand.common && !brand.cited;
+    const inside = plain && brand.keys.some((k) => (k.length >= 8 || COINED.has(k)) && body.includes(k));
     const paired = joined || (lured && (word || inside));
-    if (paired && !brand.common) return [{ brand: brand.name, kind: 'lure' }];
-    return paired || word && !brand.common || inside ? [{ brand: brand.name, kind: 'name' }] : [];
+    if (paired && plain) return [{ brand: brand.name, kind: 'lure' }];
+    const alone = brand.cited && brand.keys.some((k) => k === label.replace(/-/g, '') || k === body.replace(/[.-]/g, ''));
+    return paired || (word && plain) || inside || alone ? [{ brand: brand.name, kind: 'name' }] : [];
   });
   const hit = named.find((n) => n.kind === 'lure') ?? named[0];
   if (hit) return hit;
 
-  // 7 letters or more: a slip in a shorter name is usually just another real word (floyds).
-  for (const brand of others.filter((b) => !b.common)) {
-    if (brand.keys.some((k) => k.length >= 7 && words.some((w) => nearly(skeleton(w), k)))) return { brand: brand.name, kind: 'typo' };
+  // Digits are left as they are here: a digit swap and a slip together are too far from the name (app03).
+  const read = (w: string) => (/\d/.test(w) ? w : skeleton(w));
+  const glued = cores.map(read);
+  const own = split(label);
+  const slip = (list: string[], k: string) => list.some((w) => misspells(w, k));
+  for (const { name, keys, real, also = [] } of others) {
+    const close = keys.find((k) => slip(glued, k) || (lured && slip(spelled.map(read), k)));
+    // A short name's slip counts in the website's own name; further along the address, only next to a scam word.
+    const key = close ?? keys.find((k) => slip([...(k.length > 6 ? spelled : own), ...(k.length > 7 ? runOn : [])].map(read), k));
+    if (!key) continue;
+    const sites = [...real, ...also];
+    const like = sites.find((r) => r === `${key}.${suffix}`) ?? sites.find((r) => r.startsWith(`${key}.`)) ?? sites[0];
+    return { brand: name, kind: 'typo', like, ...(close && { lured: true as const }) };
   }
   return null;
 }

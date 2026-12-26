@@ -97,6 +97,26 @@ describe('a scam link wrapped in a well-known website is still a likely scam', (
   });
 });
 
+// Every address the breachsense.com article on phishing domains lists as an example (sent by the owner on 2026-12-26),
+// on a website old enough to have no other sign. 13 of the 25 looked safe. Left out: company-executive.com, which names no company.
+describe('the example domains of a phishing guide never look safe', () => {
+  it.each([
+    ['scam', 'amaz0n.com paypa1.com we11sfargo.com аmazon.com micrоsoft.com facеbook.com'],
+    ['scam', 'paypal.com.secure-verify.net amazon.com.order-status.com chase.com.account-alert.org microsoft.com.password-reset.net'],
+    ['scam', 'paypal-verify.com amazon-prime-support.net microsoft365-login.com bankofamerica-secure.com'],
+    ['careful', 'gogle.com amazn.com microsft.com googgle.com amazoon.com linkedinn.com amazom.com paypak.com gmial.com chase-security.com'],
+  ])('%s: %s', (level, hosts) => {
+    for (const host of hosts.split(' ')) expect(oneStop(host, 9000).level, host).toBe(level);
+  });
+
+  it('a misspelling says whose address it copies, and what to type instead', () => {
+    const r = oneStop('paypak.com', 9000);
+    expect(r.summary).toBe('This address is almost PayPal’s, but not quite. It ends up on paypak.com.');
+    expect(r.reasons.map((x) => x.text)).toEqual(['paypak.com is spelled almost like paypal.com, PayPal’s real address. Scammers register misspellings like this.']);
+    expect(r.next?.join(' ')).toContain('type paypal.com yourself');
+  });
+});
+
 describe('common scam patterns are likely scams', () => {
   it.each([
     ['royalmail.com.secure-login.example', 5000, 'decoy: brand address in front of another site'],

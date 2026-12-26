@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Misspelled addresses:** `paypak.com`, `amazom.com` and `gogle.com` no longer look safe. The result names the real
+  address they imitate, and "Open anyway" goes away. Next to a word like "login" it is "Likely scam".
+- **Links in look-alike letters:** a pasted `аmazon.com` with a Cyrillic first letter was checked as `mazon.com` and
+  looked safe. It is now read whole, and so are links with invisible characters, fancy fonts or `[.]` in them.
+- **80 brands,** 30 more, among them Google, YouTube, LinkedIn, Chase, Wells Fargo, Bank of America, Adobe and DocuSign.
 - **Privacy fix:** tapping "Check link" before the page had fully loaded put the pasted text in the page's address.
   Now nothing is sent and the text stays in the box.
 - **What we checked, about this link:** each line now names the website and what is known about it: the registrar,
@@ -23,7 +28,7 @@
 - **Fixed false alarms:** government services on `service.gov.uk` called free hosting, Estonian websites read as
   EE, and names in other languages called look-alikes.
 - **"Royal Mail’s own website":** the result says so when an address really is the brand's.
-- **50 brands,** and a new sign in the message: being told to reply or copy the link to make it work.
+- **50 brands** (now 80), and a new sign in the message: being told to reply or copy the link to make it work.
 - **Found by search engines:** every page names its own address (canonical), About and Privacy get a link
   preview, a sitemap lists the three pages, the home page carries WebSite data, and a wrong address shows a
   LinkEye "not found" page that search engines skip.

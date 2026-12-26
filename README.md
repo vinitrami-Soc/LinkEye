@@ -66,7 +66,7 @@
 | Verdict | When | What to do |
 |---|---|---|
 | **Likely scam** | Proof of a trick (a brand's real address written in front of another website, letters swapped for look-alikes, an `@` trick, a bare IP address, a link into a private network), or two strong signs together, such as a bank's name on a website registered last week, or a website both Cloudflare and Quad9 block | Don't tap it. Delete the message, or forward a scam text to 7726 |
-| **Be careful** | One strong sign or a smaller one: a website one live list blocks, a brand's name inside someone else's address, a brand-new website, hosting where anyone can publish, an ending scams favour, a shortener, an unencrypted page, a site that didn't answer | Don't enter details. Open the company's own app or type its address yourself |
+| **Be careful** | One strong sign or a smaller one: a website one live list blocks, a brand's name inside someone else's address, a misspelling of a brand's address, a brand-new website, hosting where anyone can publish, an ending scams favour, a shortener, an unencrypted page, a site that didn't answer | Don't enter details. Open the company's own app or type its address yourself |
 | **Looks safe** | No red flags found. That is not a promise: new scam sites appear every day | Still never share a password or card details just because a message asked |
 
 The full rule table is in [`docs/SPEC.md`](docs/SPEC.md). [`tests/unit/corpus.test.ts`](tests/unit/corpus.test.ts)

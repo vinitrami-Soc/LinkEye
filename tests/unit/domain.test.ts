@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { brandCheck, icannDomain, isShortener, openHost, ownSite, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from '../../server/domain.js';
+import { BRANDS } from '../../server/brands.js';
+import { belongsTo, brandCheck, icannDomain, isShortener, openHost, ownSite, passesOn, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from '../../server/domain.js';
 
 describe('registrable domain', () => {
   it('finds who really runs the site', () => {
@@ -46,14 +47,68 @@ describe('brandCheck', () => {
   });
 
   it('one swapped letter is a typo match', () => {
-    expect(brandCheck('barclaya.co.uk')).toEqual({ brand: 'Barclays', kind: 'typo' });
+    expect(brandCheck('barclaya.co.uk')).toEqual({ brand: 'Barclays', kind: 'typo', like: 'barclays.co.uk' });
+  });
+
+  // Every kind of squat in the 2026-12-26 report from the owner (paypak.com and amazom.com looked safe).
+  it.each([
+    ['paypak.com', 'PayPal', 'the key next door'],
+    ['amazom.com', 'Amazon', 'the key next door'],
+    ['gmial.com', 'Google', 'two letters swapped'],
+    ['amzaon.co.uk', 'Amazon', 'two letters swapped'],
+    ['gogle.com', 'Google', 'a doubled letter typed once'],
+    ['googgle.com', 'Google', 'a letter typed twice'],
+    ['amazoon.com', 'Amazon', 'a letter typed twice'],
+    ['robloxc.com', 'Roblox', 'two keys hit at once'],
+    ['amazn.com', 'Amazon', 'a letter left out'],
+    ['amazan.com', 'Amazon', 'a vowel for a vowel'],
+    ['oaypal.com', 'PayPal', 'the first key next door'],
+    ['roblovx.com', 'Roblox', 'any letter pushed into the middle'],
+    ['ledgers.com', 'Ledger', 'a plural'],
+    ['aple.com', 'Apple', 'a letter left out of five'],
+    ['hsbcc.com', 'HSBC', 'a short name, a letter typed twice'],
+    ['evir.co.uk', 'Evri', 'a short name, two letters swapped'],
+    ['bookiing.com', 'Booking.com', 'a name that runs into its ending'],
+    ['linkdin.com', 'LinkedIn', 'a longer name, any slip'],
+  ])('%s is a slip from %s: %s', (host, brand) => {
+    expect(brandCheck(host)).toMatchObject({ brand, kind: 'typo' });
+  });
+
+  it('a slip names the address it comes closest to', () => {
+    expect(['gmial.com', 'amazom.com', 'amazom.de', 'amazom.shop'].map((h) => brandCheck(h)?.like)).toEqual(['gmail.com', 'amazon.com', 'amazon.de', 'amazon.co.uk']);
+  });
+
+  it('a slip next to a scam word, joined or not, is marked as such', () => {
+    for (const host of ['amazom-support.com', 'paypaklogin.com', 'paypak.verify-now.example', 'wwwpaypak.com']) {
+      expect(brandCheck(host), host).toMatchObject({ kind: 'typo', lured: true });
+    }
+  });
+
+  it('letters drawn alike are a look-alike: i for l, rn for m, digits, other alphabets, in any part of the name', () => {
+    for (const host of ['paypai.com', 'paypai-login.com', 'arnazon.com', 'm1crosoft.com', '4mazon.com', 'we11sfargo.com', 'gооgle.com', 'pаypal.pay-now.example', 'аррӏе.com', 'faceḃook.com', 'ɡoogle.com', 'ոetflix.com', 'еbay.com', 'evrl.com', 'usp5.com', 'g0v.uk', 'appie.com', 'icioud.com', 'ama2on.com']) {
+      expect(brandCheck(host)?.kind, host).toBe('lookalike');
+    }
+  });
+
+  it('a name cut up with dashes, or glued to www or com, is still the name', () => {
+    expect(brandCheck('face-book.com')).toEqual({ brand: 'Facebook', kind: 'name' });
+    expect(brandCheck('goo.gle.com')).toEqual({ brand: 'Google', kind: 'name' });
+    expect(brandCheck('google.top')).toEqual({ brand: 'Google', kind: 'name' });
+    for (const host of ['www-gov.uk', 'pay.pal.com', 'pay-pal.com', 'pay-pal-login.com', 'wwwpaypal.com', 'paypal-com.example', 'amazoncom.example']) expect(brandCheck(host)?.kind, host).toBe('lure');
+  });
+
+  it('a short name’s neighbours that are real companies or words are left alone', () => {
+    for (const host of ['paypay.ne.jp', 'www.email.com', 'mail.com', 'www.tepco.co.jp', 'appie.nl', 'www.lloyd.co.uk', 'www.amazone.de', 'goole.example', 'www.ucloud.cn', 'www.switch.com', 'www.telegraf.rs', 'monza.example', 'app1300.example', 't1cloud.com', 'erp.accessacloud.com', 'www.mycase.com', 'korpk.lcloud.in.ua', 'annex.example.edu', 'www.tresco.co.uk', 'app13.example.hr', 'www.tf1.fr', 'walmart.medallia.com', 'www.hotel-booking.com', 'www.instant-bookings.com', 'leger.example.com', 'gusti-leder.pl']) {
+      expect(brandCheck(host), host).toBeNull();
+    }
   });
 
   it('leaves the brands’ own websites alone', () => {
     for (const host of [
       'www.royalmail.com', 'www.royalmailgroup.com', 'www.evri.com', 'www.hmrc.gov.uk', 'www.paypal.com', 'www.paypalobjects.com',
       'www.barclays.co.uk', 'www.nhs.uk', 'login.microsoftonline.com', 'contoso.sharepoint.com', 'www.amazon-adsystem.com',
-      'www.apple-cloudkit.com', 'hsbcnet.com', 'www.natwestgroup.com',
+      'www.apple-cloudkit.com', 'hsbcnet.com', 'www.natwestgroup.com', 'www.google.co.uk', 'mail.google.com', 'www.linkedin.com', 'www.wellsfargo.com',
+      'secure.chase.com', 'www.bankofamerica.com', 'www.airbnb.co.uk', 'fonts.googleapis.com', 'www.youtube.com', 'x.github.io', 'www.tiktok.com', 'youtu.be', 'tes.co', 'microsoft.github.io', 'sellercentral.amazon.com.be',
     ]) {
       expect(brandCheck(host), host).toBeNull();
     }
@@ -66,7 +121,32 @@ describe('brandCheck', () => {
   });
 });
 
+// The attack a scammer would run: every slip of every long brand name, so a brand added later is covered too.
+it('no brand name of 7 letters or more has a slip that gets past', () => {
+  const missed: string[] = [];
+  for (const k of BRANDS.flatMap((b) => b.keys).filter((x) => x.length > 6 && /^[a-z]+$/.test(x))) {
+    for (let i = 1; i < k.length; i++) {
+      const slips = [k.slice(0, i) + k.slice(i + 1), k.slice(0, i) + k[i] + k.slice(i), k.slice(0, i - 1) + k[i] + k[i - 1] + k.slice(i + 1)];
+      missed.push(...slips.filter((w) => w !== k && !brandCheck(`${w}.com`)));
+    }
+  }
+  // Real words and companies, left alone on purpose (EVERYDAY).
+  expect(missed).toEqual(['revolt', 'clubcar', 'telstar']);
+});
+
 describe('small checks', () => {
+  // Before 2026-12-26 any google.<two to six letters> was trusted to pass people on, google.top included.
+  it('trusts the redirect pages of the real Google only', () => {
+    for (const host of ['www.google.com', 'www.google.co.uk', 'google.de']) expect(passesOn(host), host).toBe(true);
+    for (const host of ['google.top', 'www.google.click']) expect(passesOn(host), host).toBe(false);
+  });
+
+  it('knows which addresses are a brand’s own', () => {
+    expect(belongsTo('www.paypal.com', 'PayPal')).toBe(true);
+    expect(belongsTo('paypak.com', 'PayPal')).toBe(false);
+    expect(belongsTo('www.paypal.com', 'Amazon')).toBe(false);
+  });
+
   it('knows link shorteners', () => {
     expect(isShortener('bit.ly')).toBe(true);
     expect(isShortener('www.tinyurl.com')).toBe(true);
@@ -76,6 +156,7 @@ describe('small checks', () => {
   it('warns about punycode and mixed alphabets', () => {
     expect(scriptWarning('xn--pypal-4ve.com')).toBe(true);
     expect(scriptWarning('www.example.com')).toBe(false);
+    expect(scriptWarning('exaմple.com')).toBe(true);
     // Written wholly in letters that look English, so it could pass for "coca".
     expect(scriptWarning('соса.example')).toBe(true);
     // Accents and ordinary words in another language can't be mistaken for an English address.

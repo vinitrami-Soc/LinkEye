@@ -346,3 +346,19 @@ sitemap, no structured data, About and Privacy without a link preview, no 404 pa
   Android share was already safe (a POST that stays on the phone). Tested in Chromium only.
 - Ponytail review: two attributes, one test; no new code.
 - Checks: unit 378, SSRF 101, e2e 61, contrast and build pass; lint has the 23 old warnings.
+
+## 2026-12-26: Misspelled brand addresses no longer look safe
+
+- PR 17 is live and checked there: with the page's script blocked, "Check link" sends nothing and the text stays.
+- The owner found `paypak.com` and `amazom.com` called "Looks safe" while Edge blocked the first, and asked for three
+  passes: build, balance, attack (after Brahma, Vishnu and Mahesh).
+- Build: misspellings, glued and dashed names, more look-alike letters, 30 more brands. Of the 25 addresses in the
+  article the owner sent, 13 looked safe before and 1 does now (`company-executive.com`, which copies no brand).
+- Balance: rules written on one half of the real lists, scored once on the other. The first version made about 240 new
+  false alarms on 500,000 popular sites; the final one 70, some of them impostors.
+- Attack: 29,116 fakes made from the brand list (47% caught before, 93% now), 650,000 random texts without a crash, and
+  slow-input tests. It found the worst fault of the day: `аmazon.com` with a Cyrillic first letter was checked as
+  `mazon.com`. Fixed with tests, with the other holes in D-016.
+- Caught in review: `gmail.hu` and `walmartrewards.ca` had been listed as the brands' own without proof; removed.
+- Ponytail review: no new dependency, request or option; the page is untouched.
+- Checks: unit 417, SSRF 101, e2e 61, contrast and build pass; `npm audit` finds nothing; lint has 22 old warnings.

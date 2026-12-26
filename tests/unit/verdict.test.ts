@@ -54,6 +54,15 @@ describe('verdict', () => {
     expect(r.reasons[0]?.text).toContain('in front of a different website, parcel-fee.example.');
   });
 
+  it('a misspelling that opens the real site is a warning that says why it may be harmless', () => {
+    const r = buildResult(new URL('https://paypak.com/'), route([hop('https://paypak.com/', 301), hop('https://www.paypal.com/', 200)]), 10000);
+    expect(r.level).toBe('careful');
+    expect(r.summary).toBe('This address is almost PayPal’s, but not quite. It ends up on paypal.com, PayPal’s own website.');
+    const said = r.reasons.map((x) => x.text).join(' ');
+    expect(said).toContain('The link starts at paypak.com, which is spelled almost like paypal.com, PayPal’s real address.');
+    expect(said).toContain('Companies buy misspellings of their own name and do this, but scam pages do it too, to look innocent when they are checked.');
+  });
+
   it('a look-alike address you were sent is a likely scam, even when it bounces to the real site', () => {
     const r = buildResult(
       new URL('https://xn--pypal-4ve.example/login'),
@@ -246,7 +255,7 @@ describe('what we checked', () => {
       { label: 'Registered', result: '20 October 2026, 42 days ago, through Example Registrar Ltd', source: 'The registry’s record (RDAP)', state: 'info' },
       { label: 'Malware list', result: 'No malware reports for linkeye.vinitrami.co.in', source: 'URLhaus (abuse.ch), asked during this check', state: 'ok' },
       { label: 'Phishing lists', result: 'Neither Cloudflare nor Quad9 blocks linkeye.vinitrami.co.in', source: 'Cloudflare 1.1.1.2 and Quad9, asked during this check', state: 'ok' },
-      { label: 'Brand names', result: 'No borrowed name or look-alike in linkeye.vinitrami.co.in, checked against 50 brands', source: 'LinkEye’s brand list', state: 'ok' },
+      { label: 'Brand names', result: 'No borrowed name or look-alike in linkeye.vinitrami.co.in, checked against 80 brands', source: 'LinkEye’s brand list', state: 'ok' },
       { label: 'Address', result: 'Ends in .co.in, not on our list of scam-text endings. No hidden @, bare number or mixed alphabets', source: 'How the address is written', state: 'ok' },
       { label: 'Route', result: '1 stop: linkeye.vinitrami.co.in answered directly (200 OK), no link shortener', source: 'Followed by LinkEye, one stop at a time', state: 'ok' },
       { label: 'Encryption', result: 'Uses https, with a certificate from Let’s Encrypt, valid until 14 March 2027', source: 'The website’s own answer', state: 'info' },

@@ -29,6 +29,34 @@ describe('extractLinks', () => {
   it('returns nothing for plain text', () => {
     expect(extractLinks('Your parcel is waiting, call us back')).toEqual([]);
   });
+
+  // Before 2026-12-26 the first ASCII letter started the link, so a fake аmazon.com was checked as mazon.com.
+  it.each([
+    ['аmazon.com', 'аmazon.com'],
+    ['Pay at pаypal.com/pay now', 'pаypal.com/pay'],
+    ['www.аpple.com/id', 'www.аpple.com/id'],
+    ['münchen.de', 'münchen.de'],
+  ])('a bare link in other letters is read whole: %s', (text, link) => {
+    expect(extractLinks(text)).toEqual([link]);
+  });
+
+  it('sees through tricks that break a link up', () => {
+    expect(extractLinks('pay\u200bpal-login.top')).toEqual(['paypal-login.top']);
+    expect(extractLinks('ｐａｙｐａｌ-login.top')).toEqual(['paypal-login.top']);
+    expect(extractLinks('paypal。login。top/x')).toEqual(['paypal.login.top/x']);
+    expect(extractLinks('hxxps://evri-fee[.]top/pay')).toEqual(['evri-fee.top/pay']);
+    expect(extractLinks('Pay at evri-fee.top.Reply Y to go on')).toEqual(['evri-fee.top']);
+  });
+
+  it('reads name@website/page as a link to the website, and leaves email addresses out', () => {
+    expect(extractLinks('paypal.com@evil.example.com/login')).toEqual(['paypal.com@evil.example.com/login']);
+    expect(toUrl('paypal.com@evil.example.com/login')?.hostname).toBe('evil.example.com');
+    expect(extractLinks('Write to support.team@example.com or ask.us@example.co.uk')).toEqual([]);
+  });
+
+  it('does not swallow the words of a language written without spaces', () => {
+    expect(extractLinks('请访问evri-fee.top')).toEqual(['evri-fee.top']);
+  });
 });
 
 describe('toUrl', () => {

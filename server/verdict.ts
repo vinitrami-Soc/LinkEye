@@ -2,7 +2,7 @@
 // every stop. Rules are the table in docs/SPEC.md. "Looks safe" is worded as "No red flags found".
 import { STATUS_CODES } from 'node:http';
 import type { Check, CheckState, Flag, Hop, HopKind, Level, LinkResult } from '../src/model.js';
-import { BRAND_COUNT, brandCheck, ending, isIpHost, isShortener, openHost, ownSite, passesOn, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from './domain.js';
+import { BRAND_COUNT, belongsTo, brandCheck, ending, isIpHost, isShortener, openHost, ownSite, passesOn, registrable, riskyTld, scriptWarning, serverName, sharedDomain } from './domain.js';
 import type { Blocks } from './blocklists.js';
 import type { FollowResult } from './follow.js';
 import { nextSteps } from './next.js';
@@ -139,8 +139,8 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   }
 
   if (brand?.kind === 'name' || brand?.kind === 'lure') strong.push(`The address contains the name ${brand.brand}, but the website belongs to ${shown}.`);
-  if (brand?.kind === 'lure') strong.push('It pairs that name with a word scam addresses add, such as login, refund or delivery.');
-  if (brand?.kind === 'typo') strong.push(`${shown} is a slip away from ${brand.brand}’s name.`);
+  if (brand?.kind === 'typo') strong.push(`${finalHost.replace(/^www\./, '')} is spelled almost like ${brand.like}, ${brand.brand}’s real address. Scammers register misspellings like this.`);
+  if (brand?.kind === 'lure' || brand?.lured) strong.push('It pairs that name with a word scam addresses add, such as login, refund or delivery.');
   if (ageDays !== null && ageDays < 30) strong.push(`The website was registered ${plural(ageDays, 'day')} ago. Scam websites are usually brand new.`);
   if (platform) strong.push(`This website is on ${platform}, where anyone can put up a page in minutes, so its age can’t be checked.`);
   if (serverName(finalHost)) strong.push('The address is a computer’s number or factory name, not a name a real company would use.');
@@ -152,14 +152,17 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   // Scam pages often send a checker on to the real website, so where the link starts counts too. Brands own spare
   // names that do the same, so without a brand-new start it is one sign, not proof.
   const startSite = registrable(startHost) ?? startHost;
-  if (startSite !== registrable(host(last.url)) && !passesOn(startHost) && !pretend?.hit) {
+  const moved = startSite !== registrable(host(last.url)) && !passesOn(startHost) && !pretend?.hit;
+  const from = moved ? brandCheck(startHost) : null;
+  if (moved) {
     const before = strong.length;
-    const from = brandCheck(startHost);
     const startAge = lookups.startAgeDays ?? null;
     const fresh = startAge !== null && startAge < 30;
-    if (from) strong.push(`The link starts at ${startSite}, which uses the name ${from.brand} but isn’t ${from.brand}’s.`);
+    if (from?.kind === 'typo') strong.push(`The link starts at ${startSite}, which is spelled almost like ${from.like}, ${from.brand}’s real address.`);
+    else if (from) strong.push(`The link starts at ${startSite}, which uses the name ${from.brand} but isn’t ${from.brand}’s.`);
     if (fresh) strong.push(`The link starts at ${startSite}, a website registered ${plural(startAge, 'day')} ago.`);
-    if (strong.length > before) warn.push(`It then moved us on to ${shown}. Scam pages do this to look innocent when they are checked.`);
+    const spare = from?.kind === 'typo' && !fresh && belongsTo(finalHost, from.brand) ? 'Companies buy misspellings of their own name and do this, but scam pages do it too,' : 'Scam pages do this';
+    if (strong.length > before) warn.push(`It then moved us on to ${shown}. ${spare} to look innocent when they are checked.`);
   }
 
   // A few months old is normal for an honest new site, so on its own it is a fact (the counters show it), not a
@@ -186,6 +189,7 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
   const level: Level = danger.length || escalated ? 'scam' : strong.length || warn.length ? 'careful' : 'safe';
   const place = own ? `${shown}, ${own}` : shown;
   const ends = route.stopped ? `It got as far as ${place}.` : `It ends up on ${place}.`;
+  const almost = [brand, from].find((b) => b?.kind === 'typo');
   const summary =
     level === 'safe'
       ? `No red flags found. ${ends}`
@@ -193,15 +197,17 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
         ? `This link is on a public list of links that spread malware. ${ends}`
         : pretend?.hit
           ? `This link pretends to be ${pretend.hit.brand}. ${ends}`
-          : level === 'scam' && brand
-            ? `This link uses the name ${brand.brand}, but the website isn’t ${brand.brand}’s. ${ends}`
-            : blockedBy.length
-              ? `${blockedBy.length > 1 ? 'Two live lists of dangerous websites block' : 'A live list of dangerous websites blocks'} this link. ${ends}`
-              : level === 'scam'
-                ? `This link has strong signs of a scam. ${ends}`
-                : incomplete
-                  ? `We couldn’t finish checking this link. ${ends}`
-                  : `Something about this link looks off. ${ends}`;
+          : almost && !blockedBy.length
+            ? `This address is almost ${almost.brand}’s, but not quite. ${ends}`
+            : level === 'scam' && brand
+              ? `This link uses the name ${brand.brand}, but the website isn’t ${brand.brand}’s. ${ends}`
+              : blockedBy.length
+                ? `${blockedBy.length > 1 ? 'Two live lists of dangerous websites block' : 'A live list of dangerous websites blocks'} this link. ${ends}`
+                : level === 'scam'
+                  ? `This link has strong signs of a scam. ${ends}`
+                  : incomplete
+                    ? `We couldn’t finish checking this link. ${ends}`
+                    : `Something about this link looks off. ${ends}`;
 
   // The "What we checked" list: every check, what it found and where the fact came from (docs/SPEC.md).
   const row = (label: string, result: string, source: string, state: CheckState): Check => ({ label, result, source, state });
@@ -266,7 +272,7 @@ export function buildResult(input: URL, route: FollowResult, ageDays: number | n
       : brand?.kind === 'name' || brand?.kind === 'lure'
         ? row('Brand names', `Uses the name ${brand.brand}, but the website is ${shown}`, 'LinkEye’s brand list', 'warn')
         : brand?.kind === 'typo'
-          ? row('Brand names', `A slip away from ${brand.brand}`, 'LinkEye’s brand list', 'warn')
+          ? row('Brand names', `Spelled almost like ${brand.like}, ${brand.brand}’s real address`, 'LinkEye’s brand list', 'warn')
           : row('Brand names', own ? `This is ${own}` : `No borrowed name or look-alike in ${finalHost}, checked against ${BRAND_COUNT} brands`, 'LinkEye’s brand list', 'ok'),
     row(
       'Address',

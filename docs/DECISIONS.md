@@ -402,7 +402,7 @@ attacker and an ordinary visitor would use it, then on real lists. Method, numbe
 - **Links hidden inside links are followed** (`server/hidden.ts`). The same scam link was "Likely scam" bare and
   "Looks safe" in 6 of 6 wrappers on the live site. SANS ISC found redirects in a little over 21% of the phishing it
   analysed in early 2026 ([diary](https://isc.sans.edu/diary/32870)). Only the address is read, the page still is not.
-- **Data moved to `server/brands.ts`**: 50 brands with the addresses they use, words scams add, open hosts,
+- **Data moved to `server/brands.ts`**: 50 brands (80 since D-016) with the addresses they use, words scams add, open hosts,
   shorteners, endings. The Public Suffix List's private section no longer means "free hosting": it holds
   `service.gov.uk`, so real tax and vehicle services were described as sites anyone can make.
 - **"X’s own website"** is said only for domains the brand alone controls, and never changes a verdict.
@@ -436,3 +436,26 @@ Decided 2026-12-25 with the owner, who chose both services and accepted using th
 - **Offered and not chosen:** a shorter result on phones, a page about current scams, dark mode.
 - **Package dates:** `tldts` and `tldts-core` are both 7.6.6, over two weeks old. The other updates change nothing a
   visitor sees.
+
+## D-016: Misspelled brand names, 30 more brands, and links written in other letters
+
+Decided 2026-12-26. The owner found that `paypak.com` and `amazom.com` got "Looks safe" while Edge blocked the first as
+a misspelling of paypal.com, and asked for this kind of address to be built for, balanced and then attacked.
+
+- **Why it happened:** the misspelling rule covered only names of 7 letters or more, to keep false alarms low.
+- **A misspelling is one strong sign**, so "Be careful", and "Open anyway" goes away. With a second sign it is "Likely
+  scam". Not proof by itself: companies own misspellings of their names, and honest companies sit one letter away.
+- **Names of 5 or 6 letters:** only the slips fingers make. "Any letter changed" would have warned about 78 popular
+  honest sites (PayPay, tepco, email.com); a doubled, swapped or next-door letter hits 16.
+- **30 more brands**, chosen from what phishing addresses in the tuning half imitate, now 80. Each address called a
+  brand's own was compared with the brand's main one: name servers and targets (Cloudflare DNS), registrar (Verisign,
+  Nominet). Two that could not be shown to be the brand's, `gmail.hu` and `walmartrewards.ca`, were left out.
+  `lcloud.in.ua` stays as somebody else's honest service: Ukrainian colleges use it, and they are in Chrome's top million.
+- **A worse fault found while attacking:** a bare link starting with a fake letter was read from its first English one,
+  so `аmazon.com` (Cyrillic) was checked as `mazon.com` and looked safe. Links are now read whole, invisible characters
+  and fancy fonts are undone, and `paypal.com@evil.example/login` is read as a link to `evil.example`.
+- **A hole closed:** any `google.` plus two to six letters was trusted to pass people on, `google.top` included. Now only
+  the endings Google really uses.
+- **Not done:** one letter from names under 5 letters (too many real words), and warning on every address that mentions
+  Google or Adobe. A dictionary of misspellings from the web was not needed.
+- **No new dependency**, no new request, and the page is unchanged.

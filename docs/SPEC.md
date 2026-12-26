@@ -116,21 +116,22 @@ you were sent counts even when the route ends somewhere harmless.
 |---|---|---|
 | URLhaus lists a stop on the route, exactly, as spreading malware right now (`url_status: online`) | proof | "URLhaus, a public list of links that spread malware, has this link on it and marks it as active." |
 | A brand's real address written in front of another website (`royalmail.com.secure-login.example`) | proof | "The address puts Royal Mail’s real address in front of a different website, secure-login.example." |
-| Letters from another alphabet or digit swaps spell a brand (`paypa1`, Cyrillic `а`) | proof | "paypa1.com is spelled to look like PayPal, with letters swapped for look-alikes." |
+| Letters from another alphabet, digits or letters drawn alike spell a brand (`paypa1`, Cyrillic `а`, `rnicrosoft`, `paypaI`) | proof | "paypa1.com is spelled to look like PayPal, with letters swapped for look-alikes." |
 | `user@host` trick | proof | "Everything before the @ in this link is ignored. The real website is …" |
 | The host is a bare IP address | proof | "The link goes to a bare number, not a named website." |
 | Points into a private network (not followed) | proof | "This link points into a private network, which a real website never does." |
 | Redirects to something that is not a web page | proof | "The link tried to send you somewhere that isn’t a web page." |
 | A brand's name inside someone else's address (`royalmail.zendesk.com`) | strong | "The address contains the name Royal Mail, but the website belongs to zendesk.com." |
 | The same with a word scams add (`evri-redelivery.com`, `facebooklogin.…`, `mydpd.…`) | a second strong sign | "It pairs that name with a word scam addresses add, such as login, refund or delivery." |
-| One slip from a brand name of 7 letters or more: a letter changed, swapped, missing or added (`barclaya`, `whastapp`) | strong | "barclaya.co.uk is a slip away from Barclays’s name." |
+| One slip from a brand's name (`paypak`, `amazom`, `whastapp`): see "Misspelled names" below | strong | "paypak.com is spelled almost like paypal.com, PayPal’s real address. Scammers register misspellings like this." |
+| The same next to a word scams add (`amazom-support`, `paypaklogin`) | a second strong sign | "It pairs that name with a word scam addresses add, such as login, refund or delivery." |
 | Cloudflare 1.1.1.2 or Quad9 refuses to look up a stop's name, right now | strong, one for each service | "Cloudflare blocks evri-redelivery.example as dangerous, on a live list of phishing and malware websites." |
 | Registered less than 30 days ago | strong | "The website was registered 2 days ago. Scam websites are usually brand new." |
 | On hosting where anyone can publish (`OPEN_HOSTS` in `server/brands.ts`: `pages.dev`, `github.io`, …) | strong | "This website is on pages.dev, where anyone can put up a page in minutes, so its age can’t be checked." |
 | A computer's number or factory name as the address (`…-124-198-132-135.sslip.io`, `vmi3863863.…`) | strong | "The address is a computer’s number or factory name, not a name a real company would use." |
 | An email address after the `#` | strong | "The link carries an email address at the end. Fake sign-in pages use it to fill in your name." |
 | An ending at least four times as common in phishing (`.top`, `.click`, `.cfd`, `.sbs`, `.buzz`, `.help`, `.host`, `.homes`), on a website under a year old or of unknown age | strong | "The ending .top is far more common on scam websites than on honest ones." |
-| The link starts at another website that borrows a brand's name, or is under 30 days old, and moves on (shorteners and redirect pages excepted) | strong, one for each | "The link starts at evri-redelivery.example, which uses the name Evri but isn’t Evri’s." |
+| The link starts at another website that borrows a brand's name, or is under 30 days old, and moves on (shorteners and redirect pages excepted) | strong, one for each | "The link starts at evri-redelivery.example, which uses the name Evri but isn’t Evri’s." A misspelling that opens the brand's own website says that companies buy such names too. |
 | Registered 30 to 180 days ago | context: a warning only next to another sign; alone it is a fact in the counters | "The website is only 3 months old." |
 | Letters of another alphabet that pass for English ones, or mixed with them (not spelling a brand; ordinary words in another language are fine) | warning | "The address uses letters from another alphabet that can look like English ones." |
 | A link shortener in the route | warning | "A link shortener hid where the link was going." |
@@ -140,13 +141,25 @@ you were sent counts even when the route ends somewhere harmless.
 | Ends on a page served over plain `http:` (a 4xx or 5xx refusal is not a page) | warning | "The last page isn’t encrypted." |
 | Could not finish (timeout, TLS error, no answer, unusual port, 10 hops) | warning, `partial: true` | "We couldn’t follow this link to the end: the website didn’t answer in time." |
 
-The 50 brands, the addresses they really use, the words scams add, open hosts, shorteners and endings are data in
+The 80 brands, the addresses they really use, the words scams add, open hosts, shorteners and endings are data in
 `server/brands.ts`, plain text only. Everyday words, places and two-letter names (Nationwide, Halifax, Ledger, EE,
-O2, BT) count only next to a word scams add. The ending is never part of a name (`.ee` is Estonia). A decoy names
+O2, BT) count only next to a word scams add. Names that many honest addresses mention (Google, YouTube, Adobe…:
+`cited`) count next to such a word, or as a website's whole name (`google.top`). The ending is never part of a name (`.ee` is Estonia). A decoy names
 the brand whose real address it copies most exactly (`tfl.gov.uk.…` is TfL, not HMRC), with a dot or a dash after
 it (`royalmail.com-fee.…`). `tests/unit/corpus.test.ts` holds real websites that must look safe and scam patterns
 that must be likely scams; any wrong verdict found later becomes a new case there. How the rules were chosen and
 how well they do is in `docs/ACCURACY.md`.
+
+**Misspelled names.** Any one slip (a letter changed, swapped, missing or added) counts in a name of 7 letters or more,
+two in a name of 12 or more. One letter from a shorter name is often another company (PayPay, tepco, email), so there
+only the slips fingers make count: a letter typed twice, two swapped, the key next door, one vowel for another, a
+letter left out or pushed in after the first, a plural. In names of 4 letters (Evri, HSBC) only a doubled or swapped
+letter counts, and in shorter ones none. Real words and companies that sit that close are listed in `EVERYDAY`. The
+sentence names the closest real address (`gmial.com` is close to `gmail.com`, not `google.com`).
+
+**Reading a pasted text.** A bare link is read whole in Latin, Greek, Cyrillic and Armenian letters, so a fake
+`аmazon.com` is never checked as `mazon.com`. Invisible characters are dropped, letters in fancy fonts become plain
+ones, `[.]` and `。` are dots, and `name@website/page` is a link to the website, as a browser reads it.
 
 When the last stop is a brand's own website, the summary and the "Brand names" row say so ("royalmail.com, Royal
 Mail’s own website"). Never for a domain where anyone can publish (Facebook, SharePoint, `paypal.me`), and it never
@@ -185,7 +198,7 @@ honest websites don't get the same list word for word.
 | Registered | The registry's record (RDAP): the day, and the registrar when the record names one | under 30 days `warn`; 30 to 180 days `info`; older `ok`; open hosting `warn`; unknown, or a shared domain with no public record, `unknown` |
 | Malware list | URLhaus, asked during this check | listed `danger`; not listed, but malware links were recorded on a host on the way, `info` with how many; none ever recorded `ok`; couldn't ask (no key, failure, slow) `unknown` |
 | Phishing lists | Cloudflare 1.1.1.2 and Quad9, asked during this check | both block it `danger`; one `warn`; none `ok`, naming any that couldn't be asked; neither could be asked `unknown` |
-| Brand names | LinkEye's brand list | decoy or look-alike `danger`; name or slip `warn`; else `ok`, naming the brand when it is its own website |
+| Brand names | LinkEye's brand list | decoy or look-alike `danger`; name or misspelling `warn`; else `ok`, naming the brand when it is its own website |
 | Address | How the address is written | `@` trick or bare number `danger`; other alphabets or a scam-text ending `warn`; else `ok`, naming the ending |
 | Route | Followed by LinkEye: the first and last address, and the last answer | private network or non-web `danger`; shortener, more than 3 stops or stopped early `warn`; a hidden link, or a refusal (401, 403, 429, 503) that hides whether people are sent on, `info` |
 | Encryption | The website's own answer | https `info`, with who issued the certificate and its last day (scam websites have certificates too, so it is a fact, not a good sign); a served plain-http page `warn`; a refusal or no last page `unknown` |
