@@ -55,11 +55,11 @@ describe('verdict', () => {
   });
 
   it('a misspelling that opens the real site is a warning that says why it may be harmless', () => {
-    const r = buildResult(new URL('https://paypak.com/'), route([hop('https://paypak.com/', 301), hop('https://www.paypal.com/', 200)]), 10000);
+    const r = buildResult(new URL('https://paypak.example/'), route([hop('https://paypak.example/', 301), hop('https://www.paypal.com/', 200)]), 10000);
     expect(r.level).toBe('careful');
     expect(r.summary).toBe('This address is almost PayPal’s, but not quite. It ends up on paypal.com, PayPal’s own website.');
     const said = r.reasons.map((x) => x.text).join(' ');
-    expect(said).toContain('The link starts at paypak.com, which is spelled almost like paypal.com, PayPal’s real address.');
+    expect(said).toContain('The link starts at paypak.example, which is spelled almost like paypal.com, PayPal’s real address.');
     expect(said).toContain('Companies buy misspellings of their own name and do this, but scam pages do it too, to look innocent when they are checked.');
   });
 

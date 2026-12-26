@@ -456,6 +456,10 @@ a misspelling of paypal.com, and asked for this kind of address to be built for,
   and fancy fonts are undone, and `paypal.com@evil.example/login` is read as a link to `evil.example`.
 - **A hole closed:** any `google.` plus two to six letters was trusted to pass people on, `google.top` included. Now only
   the endings Google really uses.
+- **Caught in review before release:** the scam-word check was a regex that could read "webmail" as one word or two. The
+  new rules also gave it whole addresses, so a made-up 211-character name held the server for 5.7 seconds. It is now a
+  loop that looks at each letter once: 10 ms at worst over 4,099 word mixes at full length, and the same answer as the
+  regex on 364,901 names. A test with a time limit guards it.
 - **Not done:** one letter from names under 5 letters (too many real words), and warning on every address that mentions
   Google or Adobe. A dictionary of misspellings from the web was not needed.
 - **No new dependency**, no new request, and the page is unchanged.

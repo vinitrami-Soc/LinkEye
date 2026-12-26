@@ -360,5 +360,7 @@ sitemap, no structured data, About and Privacy without a link preview, no 404 pa
   slow-input tests. It found the worst fault of the day: `аmazon.com` with a Cyrillic first letter was checked as
   `mazon.com`. Fixed with tests, with the other holes in D-016.
 - Caught in review: `gmail.hu` and `walmartrewards.ca` had been listed as the brands' own without proof; removed.
+- Caught in the second review, by the session that opens the PR: a long name full of "webmail" took seconds, and doubled
+  with each one. My speed test had only tried single labels of 63 letters. Fixed, with a test that took 6.2 s before.
 - Ponytail review: no new dependency, request or option; the page is untouched.
-- Checks: unit 417, SSRF 101, e2e 61, contrast and build pass; `npm audit` finds nothing; lint has 22 old warnings.
+- Checks: unit 418, SSRF 101, e2e 61, contrast and build pass; `npm audit` finds nothing; lint has 22 old warnings.

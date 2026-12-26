@@ -52,24 +52,24 @@ describe('brandCheck', () => {
 
   // Every kind of squat in the 2026-12-26 report from the owner (paypak.com and amazom.com looked safe).
   it.each([
-    ['paypak.com', 'PayPal', 'the key next door'],
-    ['amazom.com', 'Amazon', 'the key next door'],
-    ['gmial.com', 'Google', 'two letters swapped'],
-    ['amzaon.co.uk', 'Amazon', 'two letters swapped'],
-    ['gogle.com', 'Google', 'a doubled letter typed once'],
-    ['googgle.com', 'Google', 'a letter typed twice'],
-    ['amazoon.com', 'Amazon', 'a letter typed twice'],
-    ['robloxc.com', 'Roblox', 'two keys hit at once'],
-    ['amazn.com', 'Amazon', 'a letter left out'],
-    ['amazan.com', 'Amazon', 'a vowel for a vowel'],
-    ['oaypal.com', 'PayPal', 'the first key next door'],
-    ['roblovx.com', 'Roblox', 'any letter pushed into the middle'],
-    ['ledgers.com', 'Ledger', 'a plural'],
-    ['aple.com', 'Apple', 'a letter left out of five'],
-    ['hsbcc.com', 'HSBC', 'a short name, a letter typed twice'],
-    ['evir.co.uk', 'Evri', 'a short name, two letters swapped'],
+    ['paypak.example', 'PayPal', 'the key next door'],
+    ['amazom.example', 'Amazon', 'the key next door'],
+    ['gmial.example', 'Google', 'two letters swapped'],
+    ['amzaon.example', 'Amazon', 'two letters swapped'],
+    ['gogle.example', 'Google', 'a doubled letter typed once'],
+    ['googgle.example', 'Google', 'a letter typed twice'],
+    ['amazoon.example', 'Amazon', 'a letter typed twice'],
+    ['robloxc.example', 'Roblox', 'two keys hit at once'],
+    ['amazn.example', 'Amazon', 'a letter left out'],
+    ['amazan.example', 'Amazon', 'a vowel for a vowel'],
+    ['oaypal.example', 'PayPal', 'the first key next door'],
+    ['roblovx.example', 'Roblox', 'any letter pushed into the middle'],
+    ['ledgers.example', 'Ledger', 'a plural'],
+    ['aple.example', 'Apple', 'a letter left out of five'],
+    ['hsbcc.example', 'HSBC', 'a short name, a letter typed twice'],
+    ['evir.example', 'Evri', 'a short name, two letters swapped'],
     ['bookiing.com', 'Booking.com', 'a name that runs into its ending'],
-    ['linkdin.com', 'LinkedIn', 'a longer name, any slip'],
+    ['linkdin.example', 'LinkedIn', 'a longer name, any slip'],
   ])('%s is a slip from %s: %s', (host, brand) => {
     expect(brandCheck(host)).toMatchObject({ brand, kind: 'typo' });
   });
@@ -79,22 +79,22 @@ describe('brandCheck', () => {
   });
 
   it('a slip next to a scam word, joined or not, is marked as such', () => {
-    for (const host of ['amazom-support.com', 'paypaklogin.com', 'paypak.verify-now.example', 'wwwpaypak.com']) {
+    for (const host of ['amazom-support.example', 'paypaklogin.example', 'paypak.verify-now.example', 'wwwpaypak.example']) {
       expect(brandCheck(host), host).toMatchObject({ kind: 'typo', lured: true });
     }
   });
 
   it('letters drawn alike are a look-alike: i for l, rn for m, digits, other alphabets, in any part of the name', () => {
-    for (const host of ['paypai.com', 'paypai-login.com', 'arnazon.com', 'm1crosoft.com', '4mazon.com', 'we11sfargo.com', 'gооgle.com', 'pаypal.pay-now.example', 'аррӏе.com', 'faceḃook.com', 'ɡoogle.com', 'ոetflix.com', 'еbay.com', 'evrl.com', 'usp5.com', 'g0v.uk', 'appie.com', 'icioud.com', 'ama2on.com']) {
+    for (const host of ['paypai.example', 'paypai-login.example', 'arnazon.example', 'm1crosoft.example', '4mazon.example', 'we11sfargo.example', 'gооgle.example', 'pаypal.pay-now.example', 'аррӏе.example', 'faceḃook.example', 'ɡoogle.example', 'ոetflix.example', 'еbay.example', 'evrl.example', 'usp5.example', 'g0v.uk', 'appie.example', 'icioud.example', 'ama2on.example']) {
       expect(brandCheck(host)?.kind, host).toBe('lookalike');
     }
   });
 
   it('a name cut up with dashes, or glued to www or com, is still the name', () => {
     expect(brandCheck('face-book.com')).toEqual({ brand: 'Facebook', kind: 'name' });
-    expect(brandCheck('goo.gle.com')).toEqual({ brand: 'Google', kind: 'name' });
+    expect(brandCheck('goo.gle.example')).toEqual({ brand: 'Google', kind: 'name' });
     expect(brandCheck('google.top')).toEqual({ brand: 'Google', kind: 'name' });
-    for (const host of ['www-gov.uk', 'pay.pal.com', 'pay-pal.com', 'pay-pal-login.com', 'wwwpaypal.com', 'paypal-com.example', 'amazoncom.example']) expect(brandCheck(host)?.kind, host).toBe('lure');
+    for (const host of ['www-gov.uk', 'pay.pal.example', 'pay-pal.example', 'pay-pal-login.example', 'wwwpaypal.example', 'paypal-com.example', 'amazoncom.example']) expect(brandCheck(host)?.kind, host).toBe('lure');
   });
 
   it('a short name’s neighbours that are real companies or words are left alone', () => {
@@ -134,6 +134,15 @@ it('no brand name of 7 letters or more has a slip that gets past', () => {
   expect(missed).toEqual(['revolt', 'clubcar', 'telstar']);
 });
 
+// Found in review on 2026-12-26: a regex could read each "webmail" as one word or as two, so every copy doubled the
+// time, up to minutes for the longest address.
+it('a long address full of scam words is read in no time', () => {
+  const run = 'webmail'.repeat(7);
+  const start = performance.now();
+  brandCheck(`pay.pal${run}.${run}.${run}.${run}q.com`);
+  expect(performance.now() - start).toBeLessThan(200);
+});
+
 describe('small checks', () => {
   // Before 2026-12-26 any google.<two to six letters> was trusted to pass people on, google.top included.
   it('trusts the redirect pages of the real Google only', () => {
@@ -143,7 +152,7 @@ describe('small checks', () => {
 
   it('knows which addresses are a brand’s own', () => {
     expect(belongsTo('www.paypal.com', 'PayPal')).toBe(true);
-    expect(belongsTo('paypak.com', 'PayPal')).toBe(false);
+    expect(belongsTo('paypak.example', 'PayPal')).toBe(false);
     expect(belongsTo('www.paypal.com', 'Amazon')).toBe(false);
   });
 
@@ -156,7 +165,7 @@ describe('small checks', () => {
   it('warns about punycode and mixed alphabets', () => {
     expect(scriptWarning('xn--pypal-4ve.com')).toBe(true);
     expect(scriptWarning('www.example.com')).toBe(false);
-    expect(scriptWarning('exaմple.com')).toBe(true);
+    expect(scriptWarning('exaմple.example')).toBe(true);
     // Written wholly in letters that look English, so it could pass for "coca".
     expect(scriptWarning('соса.example')).toBe(true);
     // Accents and ordinary words in another language can't be mistaken for an English address.

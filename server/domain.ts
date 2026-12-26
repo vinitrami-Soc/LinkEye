@@ -130,7 +130,22 @@ export function ownSite(host: string): string | null {
 }
 
 const LURE = new Set(LURES);
-const LURE_RUN = new RegExp(`^(?:${LURES.join('|')})+$`);
+const LURE_SIZES = [...new Set(LURES.map((l) => l.length))];
+
+/**
+ * Where a word can be cut so that one side is nothing but scam words: before[i], the letters up to i; after[i], the
+ * letters from i on. Each letter is looked at once. A regex such as (web|mail|webmail)+ tries every way to read a long
+ * hostile name, which can hold the server for minutes.
+ */
+function lureCuts(w: string): { before: boolean[]; after: boolean[] } {
+  const [before, after] = [new Array<boolean>(w.length + 1).fill(false), new Array<boolean>(w.length + 1).fill(false)];
+  const lure = (i: number, size: number) => i + size <= w.length && LURE.has(w.slice(i, i + size));
+  for (let i = 0; i < w.length; i++) {
+    if (i === 0 || before[i]) for (const size of LURE_SIZES) if (lure(i, size)) before[i + size] = true;
+  }
+  for (let i = w.length - 1; i >= 0; i--) after[i] = LURE_SIZES.some((size) => lure(i, size) && (i + size === w.length || after[i + size]));
+  return { before, after };
+}
 
 /** One small slip apart: a letter changed, swapped with its neighbour, missing or added. Long names allow two. */
 function nearly(a: string, b: string): boolean {
@@ -228,7 +243,12 @@ export function brandCheck(host: string): BrandHit | null {
   const whole = `${label}${suffix.replace(/\./g, '')}`;
   const runOn = suffix === 'uk' ? split(whole) : [whole];
   // What is left of a word once the scam words glued to its ends come off: "paypaklogin" is "paypak".
-  const cores = spelled.flatMap((w) => [...w].flatMap((_, i) => [LURE_RUN.test(w.slice(i)) ? w.slice(0, i) : '', LURE_RUN.test(w.slice(0, i)) ? w.slice(i) : ''])).filter((c) => c.length > 3);
+  const cores = spelled
+    .flatMap((w) => {
+      const { before, after } = lureCuts(w);
+      return after.flatMap((_, i) => [after[i] ? w.slice(0, i) : '', before[i] ? w.slice(i) : '']);
+    })
+    .filter((c) => c.length > 3);
 
   // The name must appear only once the letters are read as their look-alikes: "apple855" is not a disguise.
   const drawn = spelled.filter((w) => !/^\d|\d$/.test(w)).map(skeleton);
@@ -244,9 +264,10 @@ export function brandCheck(host: string): BrandHit | null {
 
   // A name cut up with dashes or dots (pay-pal, pay.pal) is read whole too.
   const words = [...spelled, ...split(body.replace(/-/g, '')), body.replace(/[.-]/g, '')];
-  const lured = words.some((w) => LURE.has(w) || LURE_RUN.test(w));
+  const cuts = words.map((w) => ({ w, ...lureCuts(w) }));
+  const lured = cuts.some((c) => c.after[0]);
   const named = others.flatMap((brand): BrandHit[] => {
-    const joined = brand.keys.some((k) => words.some((w) => w.length > k.length && ((w.startsWith(k) && LURE_RUN.test(w.slice(k.length))) || (k.length > 2 && w.endsWith(k) && LURE_RUN.test(w.slice(0, -k.length))))));
+    const joined = brand.keys.some((k) => cuts.some(({ w, before, after }) => (w.startsWith(k) && after[k.length]) || (k.length > 2 && w.endsWith(k) && before[w.length - k.length])));
     const word = brand.keys.some((k) => words.includes(k) || runOn.includes(k) || (k.includes('-') && body.includes(k)));
     const plain = !brand.common && !brand.cited;
     const inside = plain && brand.keys.some((k) => (k.length >= 8 || COINED.has(k)) && body.includes(k));
